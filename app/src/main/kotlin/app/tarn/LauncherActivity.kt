@@ -71,6 +71,7 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
         super.onResume()
         tarn.apps.reload()
         refreshAccess()
+        offerAsHome()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -78,9 +79,17 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
         if (intent.hasCategory(Intent.CATEGORY_HOME)) model.goHome()
     }
 
-    private fun refreshAccess() {
+    private fun holdsHome(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roles = getSystemService(RoleManager::class.java)
+            if (roles.isRoleAvailable(RoleManager.ROLE_HOME)) return roles.isRoleHeld(RoleManager.ROLE_HOME)
+        }
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        isDefaultHome = packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
+        return packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
+    }
+
+    private fun refreshAccess() {
+        isDefaultHome = holdsHome()
         previewsAllowed = NotificationListener.isAllowed(this)
     }
 
@@ -119,16 +128,20 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
 
     override fun openPreviewAccess() = start(Intent(SystemSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
 
-    override fun makeDefaultHome() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val roles = getSystemService(RoleManager::class.java)
-            if (roles.isRoleAvailable(RoleManager.ROLE_HOME)) {
-                askForRole.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME))
-                return
-            }
-        }
-        start(Intent(SystemSettings.ACTION_HOME_SETTINGS))
+    /**
+     * Android never lets an app make itself the home app, so the first time Tarn opens it shows the
+     * system's prompt. Before Android 10 there is none; there, pressing Home asks which app to use.
+     */
+    private fun offerAsHome() {
+        if (isDefaultHome || tarn.settings.offeredAsHome || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val roles = getSystemService(RoleManager::class.java)
+        if (!roles.isRoleAvailable(RoleManager.ROLE_HOME)) return
+        tarn.settings.offeredAsHome = true
+        askForRole.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME))
     }
+
+    /** Opens the system's list, because Android stops showing the prompt once it has been refused twice. */
+    override fun makeDefaultHome() = start(Intent(SystemSettings.ACTION_HOME_SETTINGS))
 
     private fun start(intent: Intent) {
         runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

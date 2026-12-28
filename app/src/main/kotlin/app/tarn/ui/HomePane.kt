@@ -11,13 +11,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -126,35 +127,28 @@ fun HomePane(
                 right = if (settings.railOnLeft) 0.dp else RailWidth,
             ),
     ) {
-        Column(Modifier.padding(start = 24.dp, top = 36.dp)) {
-            Text(
-                clock.time,
-                style = type.displayLarge,
-                color = colors.onBackground,
-                maxLines = 1,
-                modifier = Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClock),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(start = 5.dp)) {
-                Text(clock.date, style = type.titleMedium, color = colors.onBackground, modifier = Modifier.clickable(onClick = onDate))
-                clock.alarm?.let {
-                    Text(stringResource(R.string.next_alarm, it), style = type.titleMedium, color = colors.onSurfaceVariant)
-                }
-            }
-        }
-
-        // Favourites rest at the bottom, where the thumb is.
-        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.BottomStart) {
-            when {
-                state.favourites.isNotEmpty() -> Column(Modifier.verticalScroll(scroll, enabled = scroll.maxValue > 0)) {
-                    state.favourites.forEach { app ->
-                        AppRow(app, settings, { onOpen(app) }, { onMenu(app) }, preview = state.previewOf(app))
+        // The clock and favourites scroll as one. When they fit, the favourites rest at the bottom, by the thumb.
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = maxHeight),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                ClockHeader(clock, onClock, onDate)
+                when {
+                    state.favourites.isNotEmpty() -> Column {
+                        state.favourites.forEach { app ->
+                            AppRow(app, settings, { onOpen(app) }, { onMenu(app) }, preview = state.previewOf(app))
+                        }
                     }
-                }
-                state.loaded -> Column(Modifier.padding(start = 28.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.home_empty_title), style = type.headlineSmall, color = colors.onBackground)
-                    Text(stringResource(R.string.home_empty_body), style = type.bodyLarge, color = colors.onSurfaceVariant)
-                    Button(onChooseFavourites, Modifier.padding(top = 6.dp)) {
-                        Text(stringResource(R.string.choose_favourites), style = type.labelLarge)
+                    state.loaded -> Column(
+                        Modifier.padding(start = 28.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(stringResource(R.string.home_empty_title), style = type.headlineSmall, color = colors.onBackground)
+                        Text(stringResource(R.string.home_empty_body), style = type.bodyLarge, color = colors.onSurfaceVariant)
+                        Button(onChooseFavourites, Modifier.padding(top = 6.dp)) {
+                            Text(stringResource(R.string.choose_favourites), style = type.labelLarge)
+                        }
                     }
                 }
             }
@@ -181,6 +175,27 @@ fun HomePane(
             }
             IconButton(onSettings) {
                 Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), tint = colors.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClockHeader(clock: ClockFace, onClock: () -> Unit, onDate: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    Column(Modifier.padding(start = 24.dp, top = 36.dp, bottom = 24.dp)) {
+        Text(
+            clock.time,
+            style = type.displayLarge,
+            color = colors.onBackground,
+            maxLines = 1,
+            modifier = Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClock),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(start = 5.dp)) {
+            Text(clock.date, style = type.titleMedium, color = colors.onBackground, modifier = Modifier.clickable(onClick = onDate))
+            clock.alarm?.let {
+                Text(stringResource(R.string.next_alarm, it), style = type.titleMedium, color = colors.onSurfaceVariant)
             }
         }
     }

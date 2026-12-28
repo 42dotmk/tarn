@@ -1,6 +1,7 @@
 package app.tarn
 
 import android.app.Application
+import android.app.role.RoleManager
 import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -12,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasSetTextAction
 import app.tarn.core.AppEntry
 import app.tarn.data.AppIcon
@@ -43,10 +46,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.Shadows.shadowOf
 
 private val names = listOf(
     "Authenticator", "Bank", "Books", "Browser", "Calculator", "Calendar", "Camera", "Clock", "Contacts", "Drive",
@@ -135,6 +140,18 @@ class ScreensTest {
         assertEquals(listOf("Camera"), opened)
     }
 
+    @Test fun `clock scrolls away with a long list of favourites`() {
+        settings = settings.copy(favourites = apps.take(14).map { it.key })
+        show()
+        compose.onNodeWithText("17:42").assertIsDisplayed()
+        shot("home-long-top")
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.3f) }
+        compose.waitForIdle()
+        shot("home-long-scrolled")
+        compose.onNodeWithText("17:42").assertIsNotDisplayed()
+        assertEquals(Screen.HOME, screen)
+    }
+
     @Test fun `sliding on the edge opens a letter and lifting keeps the list`() {
         show()
         val rail = compose.onNodeWithContentDescription("All apps by letter")
@@ -204,6 +221,21 @@ class LauncherActivityTest {
         compose.onNodeWithText("Monochrome").assertIsDisplayed()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("Search apps").assertIsDisplayed()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = TarnApp::class)
+class HomeOfferTest {
+    private fun promptOnOpen(): String? =
+        shadowOf(Robolectric.buildActivity(LauncherActivity::class.java).setup().get()).nextStartedActivityForResult?.intent?.action
+
+    @Test fun `offers to be the home app on first open only`() {
+        shadowOf(RuntimeEnvironment.getApplication().getSystemService(RoleManager::class.java)).addAvailableRole(RoleManager.ROLE_HOME)
+        val prompt = RuntimeEnvironment.getApplication().getSystemService(RoleManager::class.java)
+            .createRequestRoleIntent(RoleManager.ROLE_HOME).action
+        assertEquals(prompt, promptOnOpen())
+        assertEquals(null, promptOnOpen())
     }
 }
 

@@ -30,6 +30,11 @@ class SettingsStore(context: Context) {
     private val state = MutableStateFlow(decode(prefs.getString(KEY, null)))
     val settings: StateFlow<Settings> = state.asStateFlow()
 
+    /** Whether Tarn has offered to become the home app. It asks by itself only once. */
+    var offeredAsHome: Boolean
+        get() = prefs.getBoolean(OFFERED, false)
+        set(value) = prefs.edit { putBoolean(OFFERED, value) }
+
     fun update(change: (Settings) -> Settings) {
         state.value = change(state.value)
         prefs.edit { putString(KEY, encode(state.value)) }
@@ -50,6 +55,7 @@ class SettingsStore(context: Context) {
 
     private companion object {
         const val KEY = "settings"
+        const val OFFERED = "offeredAsHome"
 
         fun encode(s: Settings): String = JSONObject()
             .put("palette", s.palette.name)
