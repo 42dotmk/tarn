@@ -1,0 +1,140 @@
+package app.tarn
+
+import android.app.SearchManager
+import android.app.role.RoleManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.AlarmClock
+import android.provider.CalendarContract
+import android.provider.Settings as SystemSettings
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.tarn.core.AppEntry
+import app.tarn.data.AppIcon
+import app.tarn.data.NotificationListener
+import app.tarn.data.Settings
+import app.tarn.ui.IconSource
+import app.tarn.ui.LauncherHost
+import app.tarn.ui.LauncherRoot
+import app.tarn.ui.LocalIcons
+import app.tarn.ui.isDark
+import app.tarn.ui.rememberClock
+
+class LauncherActivity : ComponentActivity(), LauncherHost {
+    private val model: LauncherViewModel by viewModels()
+    private val tarn get() = application as TarnApp
+
+    private var isDefaultHome by mutableStateOf(false)
+    private var previewsAllowed by mutableStateOf(false)
+    private val askForRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshAccess() }
+
+    private val iconSource = object : IconSource {
+        override fun cached(app: AppEntry, mono: Boolean): AppIcon? = tarn.icons.cached(app, mono)
+        override suspend fun load(app: AppEntry, mono: Boolean): AppIcon? = tarn.icons.load(app, mono)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val state by model.state.collectAsStateWithLifecycle()
+            val screen by model.screen.collectAsStateWithLifecycle()
+            val homePresses by model.homePresses.collectAsStateWithLifecycle()
+            val dark = isDark(state.settings)
+            LaunchedEffect(dark) {
+                val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(bars, bars)
+            }
+            CompositionLocalProvider(LocalIcons provides iconSource) {
+                LauncherRoot(state, screen, rememberClock(), isDefaultHome, previewsAllowed, homePresses, this) { model.screen.value = it }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        tarn.apps.reload()
+        refreshAccess()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) model.goHome()
+    }
+
+    private fun refreshAccess() {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        isDefaultHome = packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
+        previewsAllowed = NotificationListener.isAllowed(this)
+    }
+
+    override fun open(app: AppEntry) {
+        if (tarn.apps.open(app, null)) model.screen.value = Screen.HOME else couldNotOpen(app)
+    }
+
+    override fun shortcuts(app: AppEntry): List<ShortcutInfo> = tarn.apps.shortcuts(app)
+
+    override fun openShortcut(app: AppEntry, shortcut: ShortcutInfo) {
+        if (tarn.apps.openShortcut(shortcut)) model.screen.value = Screen.HOME else couldNotOpen(app)
+    }
+
+    override fun toggleFavourite(app: AppEntry) = tarn.settings.toggleFavourite(app.key)
+    override fun toggleHidden(app: AppEntry) = tarn.settings.toggleHidden(app.key)
+    override fun rename(app: AppEntry, label: String) = tarn.settings.rename(app.key, label)
+    override fun change(change: (Settings) -> Settings) = tarn.settings.update(change)
+
+    override fun moveFavourite(app: AppEntry, step: Int) =
+        tarn.settings.moveFavourite(app.key, step, model.state.value.favourites.map { it.key }.toSet())
+
+    override fun openInfo(app: AppEntry) {
+        if (!tarn.apps.openInfo(app)) couldNotOpen(app)
+    }
+
+    override fun uninstall(app: AppEntry) {
+        if (!tarn.apps.uninstall(app)) couldNotOpen(app)
+    }
+
+    override fun openClock() = start(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+
+    override fun openCalendar() =
+        start(Intent(Intent.ACTION_VIEW, Uri.withAppendedPath(CalendarContract.CONTENT_URI, "time/${System.currentTimeMillis()}")))
+
+    override fun searchWeb(query: String) = start(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query))
+
+    override fun openPreviewAccess() = start(Intent(SystemSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+
+    override fun makeDefaultHome() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roles = getSystemService(RoleManager::class.java)
+            if (roles.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                askForRole.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                return
+            }
+        }
+        start(Intent(SystemSettings.ACTION_HOME_SETTINGS))
+    }
+
+    private fun start(intent: Intent) {
+        runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { Toast.makeText(this, R.string.cannot_open_action, Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun couldNotOpen(app: AppEntry) =
+        Toast.makeText(this, getString(R.string.cannot_open, app.label), Toast.LENGTH_SHORT).show()
+}

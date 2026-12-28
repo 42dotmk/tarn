@@ -1,0 +1,133 @@
+package app.tarn.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.tarn.R
+import app.tarn.core.AppEntry
+import app.tarn.data.AppIcon
+import app.tarn.data.Palette
+import app.tarn.data.Preview
+import app.tarn.data.Settings
+
+/** Where rows get their icons; the second argument asks for the monochrome version. */
+interface IconSource {
+    fun cached(app: AppEntry, mono: Boolean): AppIcon?
+    suspend fun load(app: AppEntry, mono: Boolean): AppIcon?
+}
+
+val LocalIcons = staticCompositionLocalOf<IconSource> { error("No icon source") }
+
+private val IconShape = RoundedCornerShape(percent = 34)
+
+/** Greys squeezed between [low] and [high], so white icon plates don't glare next to tinted glyphs. */
+private fun greys(low: Float, high: Float): ColorFilter {
+    val span = high - low
+    val row = floatArrayOf(0.2126f * span, 0.7152f * span, 0.0722f * span, 0f, low * 255f)
+    return ColorFilter.colorMatrix(ColorMatrix(row + row + row + floatArrayOf(0f, 0f, 0f, 1f, 0f)))
+}
+
+private val GreysOnDark = greys(0.11f, 0.80f)
+private val GreysOnLight = greys(0.20f, 0.93f)
+
+@Composable
+fun AppIconImage(app: AppEntry, settings: Settings, size: Dp = 40.dp) {
+    val mono = settings.palette == Palette.MONO
+    val source = LocalIcons.current
+    val icon by produceState(source.cached(app, mono), app.key, app.revision, mono) { value = source.load(app, mono) }
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.size(size).clip(IconShape).background(colors.surfaceContainer)) {
+        icon?.let {
+            Image(
+                bitmap = it.image,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                colorFilter = when {
+                    it.glyph -> ColorFilter.tint(colors.onBackground)
+                    mono -> if (colors.background.luminance() < 0.5f) GreysOnDark else GreysOnLight
+                    else -> null
+                },
+            )
+        }
+    }
+}
+
+@Composable
+fun AppRow(
+    app: AppEntry,
+    settings: Settings,
+    onOpen: () -> Unit,
+    onMenu: () -> Unit,
+    modifier: Modifier = Modifier,
+    preview: Preview? = null,
+    style: TextStyle = MaterialTheme.typography.titleLarge,
+    padding: PaddingValues = PaddingValues(horizontal = 28.dp),
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(onLongClick = onMenu, onClick = onOpen)
+            .heightIn(min = 60.dp)
+            .padding(padding)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        if (settings.showIcons) AppIconImage(app, settings)
+        Column(Modifier.weight(1f, fill = false)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    app.label,
+                    style = style,
+                    color = colors.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (preview != null) Box(Modifier.size(7.dp).background(colors.primary, CircleShape))
+                if (app.isWorkProfile) {
+                    Text(stringResource(R.string.work_badge), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                }
+            }
+            if (preview != null) {
+                Text(
+                    listOf(preview.title, preview.text).filter { it.isNotEmpty() }.joinToString(": "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}

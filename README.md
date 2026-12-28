@@ -1,0 +1,26 @@
+# Tarn
+
+A minimal, one-handed home screen for Android. Your favourite apps sit within thumb reach, and
+every other app is one slide along the letter edge away.
+
+- **Letter edge.** Slide a finger along it and that letter's apps open beside your thumb.
+- **Monochrome by default.** Black, white and greys, icons included. A colour theme, Lake, is in Settings.
+- **Search** works on part of a name, initials (`gm` finds Google Maps) and original names of renamed apps.
+- **Hold an app** for its shortcuts, or to favourite, rename, hide or uninstall it.
+- **Message previews** under favourites, if you allow notification access.
+- **Private.** The app has no internet permission.
+
+## Build
+
+Needs JDK 17 or newer and the Android SDK (platform 37.1).
+
+    ./gradlew :app:assembleDebug
+    ./gradlew test
+
+## Layout
+
+- `core`: sorting, search, letter-edge maths and favourites order. Plain Kotlin, no Android.
+- `app`: the launcher itself, in Jetpack Compose.
+
+The bundled typeface is [Onest](https://github.com/googlefonts/onest), under the SIL Open Font License
+(`licenses/Onest-OFL.txt`).

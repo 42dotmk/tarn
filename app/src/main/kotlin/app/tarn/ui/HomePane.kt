@@ -1,0 +1,187 @@
+package app.tarn.ui
+
+import android.app.AlarmManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.text.format.DateFormat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.tarn.LauncherState
+import app.tarn.R
+import app.tarn.core.AppEntry
+import java.util.Date
+import java.util.Locale
+
+/** What the clock shows, already formatted for the user's locale and 12/24-hour choice. */
+data class ClockFace(val time: String, val date: String, val alarm: String?)
+
+@Composable
+fun rememberClock(): ClockFace {
+    val context = LocalContext.current
+    var face by remember { mutableStateOf(readClock(context)) }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                face = readClock(context)
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
+        }
+        // These are all protected system broadcasts, so no export flag is needed.
+        context.registerReceiver(receiver, filter)
+        face = readClock(context)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return face
+}
+
+private fun readClock(context: Context): ClockFace {
+    val locale = Locale.getDefault()
+    fun format(skeleton: String, at: Date) = DateFormat.format(DateFormat.getBestDateTimePattern(locale, skeleton), at).toString()
+    val timeSkeleton = if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
+    val now = Date()
+    val alarm = context.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
+        ?.takeIf { it - now.time < 24 * 60 * 60 * 1000L }
+    return ClockFace(
+        // The AM/PM mark is left off the large clock; the alarm below keeps it.
+        time = format(timeSkeleton, now).filter { it.isDigit() || it == ':' || it == '.' },
+        date = format("EEEEdMMMM", now),
+        alarm = alarm?.let { format(timeSkeleton, Date(it)) },
+    )
+}
+
+@Composable
+fun HomePane(
+    state: LauncherState,
+    clock: ClockFace,
+    onOpen: (AppEntry) -> Unit,
+    onMenu: (AppEntry) -> Unit,
+    onClock: () -> Unit,
+    onDate: () -> Unit,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
+    onChooseFavourites: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val scroll = rememberScrollState()
+    val settings = state.settings
+    Column(
+        modifier
+            .fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures(onLongPress = { onSettings() }) }
+            .pointerInput(Unit) {
+                var travelled = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { travelled = 0f },
+                    onDragEnd = { if (travelled < -64.dp.toPx()) onSearch() },
+                ) { change, amount ->
+                    change.consume()
+                    travelled += amount
+                }
+            }
+            .absolutePadding(
+                left = if (settings.railOnLeft) RailWidth else 0.dp,
+                right = if (settings.railOnLeft) 0.dp else RailWidth,
+            ),
+    ) {
+        Column(Modifier.padding(start = 24.dp, top = 36.dp)) {
+            Text(
+                clock.time,
+                style = type.displayLarge,
+                color = colors.onBackground,
+                maxLines = 1,
+                modifier = Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClock),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(start = 5.dp)) {
+                Text(clock.date, style = type.titleMedium, color = colors.onBackground, modifier = Modifier.clickable(onClick = onDate))
+                clock.alarm?.let {
+                    Text(stringResource(R.string.next_alarm, it), style = type.titleMedium, color = colors.onSurfaceVariant)
+                }
+            }
+        }
+
+        // Favourites rest at the bottom, where the thumb is.
+        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.BottomStart) {
+            when {
+                state.favourites.isNotEmpty() -> Column(Modifier.verticalScroll(scroll, enabled = scroll.maxValue > 0)) {
+                    state.favourites.forEach { app ->
+                        AppRow(app, settings, { onOpen(app) }, { onMenu(app) }, preview = state.previewOf(app))
+                    }
+                }
+                state.loaded -> Column(Modifier.padding(start = 28.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.home_empty_title), style = type.headlineSmall, color = colors.onBackground)
+                    Text(stringResource(R.string.home_empty_body), style = type.bodyLarge, color = colors.onSurfaceVariant)
+                    Button(onChooseFavourites, Modifier.padding(top = 6.dp)) {
+                        Text(stringResource(R.string.choose_favourites), style = type.labelLarge)
+                    }
+                }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(start = 28.dp, top = 16.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceContainer)
+                    .clickable(onClick = onSearch)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_search), null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+                Text(stringResource(R.string.search_apps), style = type.labelLarge, color = colors.onSurfaceVariant, maxLines = 1)
+            }
+            IconButton(onSettings) {
+                Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), tint = colors.onSurfaceVariant)
+            }
+        }
+    }
+}

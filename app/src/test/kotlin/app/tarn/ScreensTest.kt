@@ -1,0 +1,227 @@
+package app.tarn
+
+import android.app.Application
+import android.content.pm.ShortcutInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.hasSetTextAction
+import app.tarn.core.AppEntry
+import app.tarn.data.AppIcon
+import app.tarn.data.Brightness
+import app.tarn.data.NotificationListener
+import app.tarn.data.Palette
+import app.tarn.data.Preview
+import app.tarn.data.Settings
+import app.tarn.data.SettingsStore
+import app.tarn.ui.ClockFace
+import app.tarn.ui.IconSource
+import app.tarn.ui.LauncherHost
+import app.tarn.ui.LauncherRoot
+import app.tarn.ui.LocalIcons
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private val names = listOf(
+    "Authenticator", "Bank", "Books", "Browser", "Calculator", "Calendar", "Camera", "Clock", "Contacts", "Drive",
+    "Email", "Files", "Fitness", "Gallery", "Home control", "Keep notes", "Maps", "Messages", "Music", "News",
+    "Phone", "Podcasts", "Recorder", "Settings", "Tasks", "Translate", "Video calls", "Wallet", "Weather", "2048",
+)
+
+private val apps = names.map { AppEntry("p.${it.lowercase()}", "Main", 0, it) }
+private fun key(name: String) = apps.first { it.systemLabel == name }.key
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = Application::class, qualifiers = "w411dp-h891dp-420dpi")
+class ScreensTest {
+    @get:Rule val compose = createComposeRule()
+
+    private var settings by mutableStateOf(
+        Settings(brightness = Brightness.DARK, favourites = listOf("Phone", "Messages", "Camera", "Browser", "Music").map(::key)),
+    )
+    private var screen by mutableStateOf(Screen.HOME)
+    private val opened = mutableListOf<String>()
+
+    private val host = object : LauncherHost {
+        override fun open(app: AppEntry) { opened += app.label }
+        override fun openClock() {}
+        override fun openCalendar() {}
+        override fun searchWeb(query: String) {}
+        override fun makeDefaultHome() {}
+        override fun openPreviewAccess() {}
+        override fun change(change: (Settings) -> Settings) { settings = change(settings) }
+        override fun moveFavourite(app: AppEntry, step: Int) {}
+        override fun shortcuts(app: AppEntry) = emptyList<ShortcutInfo>()
+        override fun openShortcut(app: AppEntry, shortcut: ShortcutInfo) {}
+        override fun toggleFavourite(app: AppEntry) = change { it.copy(favourites = it.favourites - app.key) }
+        override fun toggleHidden(app: AppEntry) = change { it.copy(hidden = it.hidden + app.key) }
+        override fun rename(app: AppEntry, label: String) {}
+        override fun openInfo(app: AppEntry) {}
+        override fun uninstall(app: AppEntry) {}
+    }
+
+    /** Two thirds of the sample apps ship a one-colour glyph; the rest only have artwork. */
+    private val icons = object : IconSource {
+        override fun cached(app: AppEntry, mono: Boolean): AppIcon {
+            val glyph = mono && app.hashCode() % 3 != 0
+            val bitmap = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            val hue = (app.hashCode() and 0xFFFF) % 360f
+            if (!glyph) canvas.drawColor(Color.HSVToColor(floatArrayOf(hue, 0.65f, 0.85f)))
+            paint.color = Color.WHITE
+            when (names.indexOf(app.systemLabel) % 3) {
+                0 -> canvas.drawCircle(60f, 60f, 26f, paint)
+                1 -> canvas.drawRoundRect(36f, 36f, 84f, 84f, 12f, 12f, paint)
+                else -> canvas.drawRoundRect(32f, 44f, 88f, 76f, 16f, 16f, paint)
+            }
+            return AppIcon(bitmap.asImageBitmap(), glyph)
+        }
+        override suspend fun load(app: AppEntry, mono: Boolean) = cached(app, mono)
+    }
+
+    private val previews = mapOf(
+        NotificationListener.previewKey("p.messages", 0) to Preview("Ana", "Are we still on for six?", 1, null),
+    )
+
+    private fun show() = compose.setContent {
+        CompositionLocalProvider(LocalIcons provides icons) {
+            LauncherRoot(
+                launcherState(apps, settings, previews, Locale.ENGLISH), screen,
+                ClockFace("17:42", "Monday 28 December", "07:15"), false, false, 0, host,
+            ) { screen = it }
+        }
+    }
+
+    private fun shot(name: String) = compose.onRoot().captureRoboImage("build/shots/$name.png")
+
+    @Test fun home() {
+        show()
+        shot("home-mono-dark")
+        settings = settings.copy(brightness = Brightness.LIGHT)
+        compose.waitForIdle()
+        shot("home-mono-light")
+        settings = settings.copy(palette = Palette.LAKE, brightness = Brightness.DARK)
+        compose.waitForIdle()
+        shot("home-lake-dark")
+        compose.onNodeWithText("Camera").performClick()
+        assertEquals(listOf("Camera"), opened)
+    }
+
+    @Test fun `sliding on the edge opens a letter and lifting keeps the list`() {
+        show()
+        val rail = compose.onNodeWithContentDescription("All apps by letter")
+        rail.performTouchInput {
+            down(center.copy(y = height * 0.1f))
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        rail.performTouchInput { moveTo(center) }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(260)
+        shot("apps-sliding")
+        compose.mainClock.autoAdvance = true
+        assertEquals(Screen.APPS, screen)
+        rail.performTouchInput { up() }
+        compose.waitForIdle()
+        shot("apps-list")
+        assertEquals(Screen.APPS, screen)
+    }
+
+    @Test fun `last letter opens next to the thumb`() {
+        show()
+        compose.onNodeWithContentDescription("All apps by letter").performTouchInput { down(center.copy(y = height * 0.99f)) }
+        compose.onNodeWithText("2048").assertIsDisplayed()
+    }
+
+    @Test fun `search opens the best match from the keyboard`() {
+        screen = Screen.SEARCH
+        show()
+        compose.onNode(hasSetTextAction()).performTextInput("ca")
+        shot("search")
+        compose.onNode(hasSetTextAction()).performImeAction()
+        assertEquals(listOf("Calculator"), opened)
+    }
+
+    @Test fun `holding an app offers its actions`() {
+        show()
+        compose.onNodeWithText("Camera").performTouchInput { longClick() }
+        compose.onNodeWithText("Remove from favourites").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertTrue(key("Camera") !in settings.favourites)
+    }
+
+    @Test fun `other panes`() {
+        screen = Screen.SETTINGS
+        show()
+        shot("settings")
+        screen = Screen.FAVOURITES
+        compose.waitForIdle()
+        shot("favourites")
+        settings = settings.copy(favourites = emptyList())
+        screen = Screen.HOME
+        compose.waitForIdle()
+        shot("home-empty")
+        compose.onNodeWithText("Choose favourites").assertIsDisplayed()
+    }
+}
+
+/** The real activity on the oldest and newest Android versions covered, with no apps installed. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26, 36], application = TarnApp::class)
+class LauncherActivityTest {
+    @get:Rule val compose = createAndroidComposeRule<LauncherActivity>()
+
+    @Test fun `starts and returns home`() {
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Monochrome").assertIsDisplayed()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Search apps").assertIsDisplayed()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
+class SettingsStoreTest {
+    @Test fun `settings survive a restart`() {
+        val context = RuntimeEnvironment.getApplication()
+        SettingsStore(context).apply {
+            toggleFavourite("a")
+            toggleHidden("b")
+            rename("c", " Camera roll ")
+            update { it.copy(palette = Palette.LAKE, railOnLeft = true) }
+        }
+        val restored = SettingsStore(context).settings.value
+        assertEquals(
+            Settings(Palette.LAKE, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll")),
+            restored,
+        )
+    }
+}

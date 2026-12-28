@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tarn</string>
+    <string name="notification_access_label">Tarn message previews</string>
+
+    <string name="search_apps">Search apps</string>
+    <string name="settings">Settings</string>
+    <string name="back">Back</string>
+    <string name="clear">Clear</string>
+    <string name="work_badge">Work</string>
+    <string name="rail_description">All apps by letter</string>
+    <string name="rail_open">Show all apps</string>
+    <string name="next_alarm">Alarm %1$s</string>
+
+    <string name="home_empty_title">Nothing here yet</string>
+    <string name="home_empty_body">Pick the few apps you open every day. The rest stay one slide away on the edge.</string>
+    <string name="choose_favourites">Choose favourites</string>
+
+    <string name="search_none">No app matches “%1$s”</string>
+    <string name="search_web">Search the web</string>
+
+    <string name="action_add_favourite">Add to favourites</string>
+    <string name="action_remove_favourite">Remove from favourites</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_hide">Hide from the app list</string>
+    <string name="action_unhide">Show in the app list</string>
+    <string name="action_info">App info</string>
+    <string name="action_uninstall">Uninstall</string>
+    <string name="rename_title">Rename %1$s</string>
+    <string name="rename_hint">Leave empty to use the original name.</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="cannot_open">%1$s could not be opened</string>
+    <string name="cannot_open_action">No app on this phone can do that</string>
+
+    <string name="settings_default">Make Tarn the home app</string>
+    <string name="settings_default_body">Pressing Home will open Tarn. You can switch back in system settings.</string>
+    <string name="settings_home">Home</string>
+    <string name="settings_favourites">Favourites</string>
+    <string name="settings_favourites_body">%1$d chosen</string>
+    <string name="settings_notifications">Message previews</string>
+    <string name="settings_notifications_off">Off. Show new notifications under your favourites.</string>
+    <string name="settings_notifications_on">On. Previews stay on this phone.</string>
+    <string name="settings_look">Look</string>
+    <string name="palette">Theme</string>
+    <string name="palette_mono">Monochrome</string>
+    <string name="palette_lake">Lake</string>
+    <string name="brightness">Brightness</string>
+    <string name="brightness_system">System</string>
+    <string name="brightness_light">Light</string>
+    <string name="brightness_dark">Dark</string>
+    <string name="show_icons">App icons</string>
+    <string name="show_icons_body">Turn off for a text-only home screen.</string>
+    <string name="show_wallpaper">Wallpaper</string>
+    <string name="show_wallpaper_body">Show your wallpaper, dimmed so names stay readable.</string>
+    <string name="settings_reach">Reach</string>
+    <string name="rail_side">Letter edge</string>
+    <string name="side_left">Left</string>
+    <string name="side_right">Right</string>
+    <string name="settings_hidden">Hidden apps</string>
+    <string name="settings_hidden_body">Hidden apps leave the list but still turn up in search.</string>
+    <string name="hidden_none">No hidden apps.</string>
+    <string name="move_up">Move %1$s up</string>
+    <string name="move_down">Move %1$s down</string>
+    <string name="on_home">On your home screen</string>
+    <string name="all_apps">All apps</string>
+</resources>

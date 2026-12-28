@@ -1,0 +1,83 @@
+package app.tarn.data
+
+import android.content.Context
+import androidx.core.content.edit
+import app.tarn.core.movedBy
+import app.tarn.core.toggled
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+enum class Palette { MONO, LAKE }
+enum class Brightness { SYSTEM, LIGHT, DARK }
+
+data class Settings(
+    val palette: Palette = Palette.MONO,
+    val brightness: Brightness = Brightness.SYSTEM,
+    val showIcons: Boolean = true,
+    val showWallpaper: Boolean = false,
+    val railOnLeft: Boolean = false,
+    val favourites: List<String> = emptyList(),
+    val hidden: Set<String> = emptySet(),
+    val customLabels: Map<String, String> = emptyMap(),
+)
+
+/** Settings, kept in one JSON document so that a change is written all at once. */
+class SettingsStore(context: Context) {
+    private val prefs = context.getSharedPreferences("tarn", Context.MODE_PRIVATE)
+    private val state = MutableStateFlow(decode(prefs.getString(KEY, null)))
+    val settings: StateFlow<Settings> = state.asStateFlow()
+
+    fun update(change: (Settings) -> Settings) {
+        state.value = change(state.value)
+        prefs.edit { putString(KEY, encode(state.value)) }
+    }
+
+    fun toggleFavourite(key: String) = update { it.copy(favourites = it.favourites.toggled(key)) }
+
+    fun moveFavourite(key: String, step: Int, visible: Set<String>) =
+        update { it.copy(favourites = it.favourites.movedBy(key, step, visible)) }
+
+    fun toggleHidden(key: String) =
+        update { it.copy(hidden = if (key in it.hidden) it.hidden - key else it.hidden + key) }
+
+    fun rename(key: String, label: String) = update {
+        val name = label.trim()
+        it.copy(customLabels = if (name.isEmpty()) it.customLabels - key else it.customLabels + (key to name))
+    }
+
+    private companion object {
+        const val KEY = "settings"
+
+        fun encode(s: Settings): String = JSONObject()
+            .put("palette", s.palette.name)
+            .put("brightness", s.brightness.name)
+            .put("showIcons", s.showIcons)
+            .put("showWallpaper", s.showWallpaper)
+            .put("railOnLeft", s.railOnLeft)
+            .put("favourites", JSONArray(s.favourites))
+            .put("hidden", JSONArray(s.hidden))
+            .put("customLabels", JSONObject(s.customLabels))
+            .toString()
+
+        fun decode(text: String?): Settings {
+            val json = text?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return Settings()
+            val base = Settings()
+            val labels = json.optJSONObject("customLabels") ?: JSONObject()
+            return Settings(
+                palette = Palette.entries.find { it.name == json.optString("palette") } ?: base.palette,
+                brightness = Brightness.entries.find { it.name == json.optString("brightness") } ?: base.brightness,
+                showIcons = json.optBoolean("showIcons", base.showIcons),
+                showWallpaper = json.optBoolean("showWallpaper", base.showWallpaper),
+                railOnLeft = json.optBoolean("railOnLeft", base.railOnLeft),
+                favourites = json.optJSONArray("favourites").strings(),
+                hidden = json.optJSONArray("hidden").strings().toSet(),
+                customLabels = labels.keys().asSequence().associateWith { labels.getString(it) },
+            )
+        }
+
+        fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else List(length()) { getString(it) }
+    }
+}

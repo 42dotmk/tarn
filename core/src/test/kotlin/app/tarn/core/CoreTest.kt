@@ -1,0 +1,97 @@
+package app.tarn.core
+
+import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private fun app(label: String, custom: String? = null, user: Long = 0) =
+    AppEntry("p.${label.lowercase()}", "Main", user, label, custom, isWorkProfile = user != 0L)
+
+class SectionsTest {
+    @Test fun `accented latin joins its base letter`() {
+        assertEquals("E", sectionLetter("École", Locale.FRENCH))
+    }
+
+    @Test fun `macedonian letters stay separate`() {
+        assertEquals("Ѓ", sectionLetter("ѓон", Locale.forLanguageTag("mk")))
+        assertEquals("Г", sectionLetter("Град", Locale.forLanguageTag("mk")))
+    }
+
+    @Test fun `digits symbols and blanks go to other`() {
+        listOf("1Password", "  ", "", "😀 Fun").forEach { assertEquals(OTHER_SECTION, sectionLetter(it)) }
+    }
+
+    @Test fun `sections are ordered with other last`() {
+        val sections = buildSections(listOf(app("zoom"), app("2048"), app("Bank"), app("alarm"), app("Atlas")), Locale.ENGLISH)
+        assertEquals(listOf("A", "B", "Z", "#"), sections.map { it.letter })
+        assertEquals(listOf("alarm", "Atlas"), sections[0].apps.map { it.label })
+    }
+
+    @Test fun `renamed app moves to its new letter`() {
+        assertEquals("C", buildSections(listOf(app("Photos", custom = "Camera roll"))).single().letter)
+    }
+
+    @Test fun `same app in two profiles has two keys`() {
+        assertEquals(2, listOf(app("Mail"), app("Mail", user = 10)).map { it.key }.toSet().size)
+    }
+}
+
+class SearchTest {
+    private val apps = listOf(app("Google Maps"), app("Maps"), app("Mapsicle"), app("Roadmap"), app("Mail"), app("YouTube Music"))
+
+    @Test fun `best match first`() {
+        assertEquals(listOf("Maps", "Mapsicle", "Google Maps"), searchApps(apps, "maps", Locale.ENGLISH).map { it.label })
+        assertEquals("Roadmap", searchApps(apps, "map", Locale.ENGLISH).last().label)
+    }
+
+    @Test fun `initials and gaps match`() {
+        assertEquals("Google Maps", searchApps(apps, "gm").first().label)
+        assertEquals("YouTube Music", searchApps(apps, "ytm").first().label)
+    }
+
+    @Test fun `accents are ignored and blank finds nothing`() {
+        assertEquals(1, searchApps(listOf(app("Pokédex")), "poke").size)
+        assertTrue(searchApps(apps, "  ").isEmpty())
+        assertNull(matchRank("Mail", "x"))
+    }
+
+    @Test fun `renamed app is found by its original name`() {
+        assertEquals(1, searchApps(listOf(app("Chrome", custom = "Web")), "chro").size)
+    }
+}
+
+class RailTest {
+    @Test fun `positions clamp to the rail`() {
+        assertEquals(0, railIndexAt(-50f, 100f, 10))
+        assertEquals(9, railIndexAt(400f, 100f, 10))
+        assertEquals(5, railIndexAt(55f, 100f, 10))
+        assertEquals(-1, railIndexAt(5f, 100f, 0))
+    }
+
+    @Test fun `influence peaks at the finger`() {
+        assertEquals(1f, railInfluence(10f, 10f, 5f), 0f)
+        assertTrue(railInfluence(12f, 10f, 5f) > railInfluence(20f, 10f, 5f))
+    }
+
+    @Test fun `group opens at the thumb but stays on screen`() {
+        assertEquals(300f, groupTop(300f, 200f, 1000f, 50f), 0f)
+        assertEquals(800f, groupTop(950f, 200f, 1000f, 50f), 0f)
+        assertEquals(50f, groupTop(950f, 2000f, 1000f, 50f), 0f)
+    }
+}
+
+class FavouritesTest {
+    @Test fun `toggle adds then removes`() {
+        assertEquals(listOf("a", "b"), listOf("a").toggled("b"))
+        assertEquals(listOf("a"), listOf("a", "b").toggled("b"))
+    }
+
+    @Test fun `move steps over missing apps and stops at the ends`() {
+        val saved = listOf("a", "gone", "b")
+        assertEquals(listOf("b", "gone", "a"), saved.movedBy("b", -1, setOf("a", "b")))
+        assertEquals(saved, saved.movedBy("a", -1, setOf("a", "b")))
+        assertEquals(saved, saved.movedBy("gone", 1, setOf("a", "b")))
+    }
+}
