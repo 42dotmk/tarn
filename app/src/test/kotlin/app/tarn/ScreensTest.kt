@@ -6,7 +6,10 @@ import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
+import android.net.Uri
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,12 +25,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasSetTextAction
 import app.tarn.core.AppEntry
 import app.tarn.data.AppIcon
+import app.tarn.data.Backdrop
+import app.tarn.data.Background
+import app.tarn.data.BackgroundStore
 import app.tarn.data.Brightness
 import app.tarn.data.ItemSize
 import app.tarn.data.NotificationListener
@@ -41,7 +48,9 @@ import app.tarn.ui.LauncherHost
 import app.tarn.ui.LauncherRoot
 import app.tarn.ui.LocalIcons
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -73,6 +82,8 @@ class ScreensTest {
         Settings(brightness = Brightness.DARK, favourites = listOf("Phone", "Messages", "Camera", "Browser", "Music").map(::key)),
     )
     private var screen by mutableStateOf(Screen.HOME)
+    private var backdrop by mutableStateOf<Backdrop?>(null)
+    private var pickerOpened = 0
     private val opened = mutableListOf<String>()
 
     private val host = object : LauncherHost {
@@ -82,6 +93,7 @@ class ScreensTest {
         override fun searchWeb(query: String) {}
         override fun makeDefaultHome() {}
         override fun openPreviewAccess() {}
+        override fun choosePicture() { pickerOpened++ }
         override fun change(change: (Settings) -> Settings) { settings = change(settings) }
         override fun moveFavourite(app: AppEntry, step: Int) {}
         override fun shortcuts(app: AppEntry) = emptyList<ShortcutInfo>()
@@ -121,7 +133,7 @@ class ScreensTest {
         CompositionLocalProvider(LocalIcons provides icons) {
             LauncherRoot(
                 launcherState(apps, settings, previews, Locale.ENGLISH), screen,
-                ClockFace("17:42", "Monday 28 December", "07:15"), false, false, 0, host,
+                ClockFace("17:42", "Monday 28 December", "07:15"), backdrop, false, false, 0, host,
             ) { screen = it }
         }
     }
@@ -139,6 +151,50 @@ class ScreensTest {
         shot("home-lake-dark")
         compose.onNodeWithText("Camera").performClick()
         assertEquals(listOf("Camera"), opened)
+    }
+
+    /** Bright sky, dark hills: both extremes behind the text. */
+    private fun landscape() = Bitmap.createBitmap(900, 1600, Bitmap.Config.ARGB_8888).also {
+        val canvas = Canvas(it)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = LinearGradient(0f, 0f, 0f, 1000f, Color.rgb(70, 140, 230), Color.rgb(255, 225, 170), Shader.TileMode.CLAMP)
+        canvas.drawPaint(paint)
+        paint.shader = null
+        paint.color = Color.WHITE
+        canvas.drawCircle(640f, 420f, 120f, paint)
+        paint.color = Color.rgb(150, 60, 50)
+        canvas.drawCircle(200f, 1900f, 1000f, paint)
+        paint.color = Color.rgb(20, 60, 45)
+        canvas.drawCircle(850f, 2100f, 1000f, paint)
+    }
+
+    @Test fun `picture backgrounds`() {
+        backdrop = BackgroundStore.backdropOf(landscape())
+        settings = settings.copy(background = Background.PICTURE, picture = "x.jpg")
+        show()
+        shot("picture-colour")
+        settings = settings.copy(pictureInGrey = true)
+        compose.waitForIdle()
+        shot("picture-grey-dark")
+        settings = settings.copy(brightness = Brightness.LIGHT)
+        compose.waitForIdle()
+        shot("picture-grey-light")
+        screen = Screen.SETTINGS
+        compose.waitForIdle()
+        shot("picture-settings")
+        compose.onNodeWithText("Black and white picture").performScrollTo().performClick()
+        assertEquals(false, settings.pictureInGrey)
+        compose.onNodeWithText("Plain").performScrollTo().performClick()
+        assertEquals(Background.PLAIN, settings.background)
+        assertEquals("x.jpg", settings.picture)
+    }
+
+    @Test fun `choosing picture for the first time opens the picker`() {
+        screen = Screen.SETTINGS
+        show()
+        compose.onNodeWithText("Picture").performScrollTo().performClick()
+        assertEquals(1, pickerOpened)
+        assertEquals(Background.PLAIN, settings.background)
     }
 
     @Test fun `app size setting changes the rows`() {
@@ -256,6 +312,12 @@ class HomeOfferTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
 class SettingsStoreTest {
+    @Test fun `the old wallpaper switch carries over`() {
+        val context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("tarn", 0).edit().putString("settings", """{"showWallpaper":true}""").commit()
+        assertEquals(Background.WALLPAPER, SettingsStore(context).settings.value.background)
+    }
+
     @Test fun `settings saved before app size existed keep their favourites`() {
         val context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences("tarn", 0).edit().putString("settings", """{"favourites":["a"]}""").commit()
@@ -268,12 +330,41 @@ class SettingsStoreTest {
             toggleFavourite("a")
             toggleHidden("b")
             rename("c", " Camera roll ")
+            update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true) }
             update { it.copy(palette = Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true) }
         }
         val restored = SettingsStore(context).settings.value
         assertEquals(
-            Settings(Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll")),
+            Settings(Palette.LAKE, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll")),
             restored,
         )
+    }
+}
+
+/** On Android 8 and 16, which read pictures in different ways. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [26, 36], application = Application::class)
+class BackgroundStoreTest {
+    private val context get() = RuntimeEnvironment.getApplication()
+
+    @Test fun `a large picture is copied in smaller and replaces the last one`() = runBlocking {
+        val source = File(context.cacheDir, "big.png")
+        val big = Bitmap.createBitmap(6000, 3000, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+        source.outputStream().use { big.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val store = BackgroundStore(context)
+        val first = checkNotNull(store.import(Uri.fromFile(source)))
+        Thread.sleep(5)
+        val second = checkNotNull(store.import(Uri.fromFile(source)))
+        store.keepOnly(second)
+        assertEquals(null, store.load(first))
+        val loaded = checkNotNull(store.load(second))
+        assertTrue(loaded.image.width in 2400..3000 && loaded.image.width == loaded.image.height * 2)
+        assertEquals(1f, loaded.brightest, 0.01f)
+    }
+
+    @Test fun `a file that is not a picture is refused`() = runBlocking {
+        val source = File(context.cacheDir, "note.txt").apply { writeText("hello") }
+        assertEquals(null, BackgroundStore(context).import(Uri.fromFile(source)))
     }
 }

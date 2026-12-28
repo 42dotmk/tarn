@@ -1,7 +1,9 @@
 package app.tarn.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -19,10 +21,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import app.tarn.LauncherState
 import app.tarn.Screen
 import app.tarn.core.AppEntry
+import app.tarn.core.scrimFor
+import app.tarn.data.Backdrop
+import app.tarn.data.Background
 import app.tarn.data.Settings
 
 /** Everything the screens ask of the activity. */
@@ -33,6 +42,7 @@ interface LauncherHost : AppActions {
     fun searchWeb(query: String)
     fun makeDefaultHome()
     fun openPreviewAccess()
+    fun choosePicture()
     fun change(change: (Settings) -> Settings)
     fun moveFavourite(app: AppEntry, step: Int)
 }
@@ -42,6 +52,7 @@ fun LauncherRoot(
     state: LauncherState,
     screen: Screen,
     clock: ClockFace,
+    backdrop: Backdrop?,
     isDefaultHome: Boolean,
     previewsAllowed: Boolean,
     homePresses: Int,
@@ -57,16 +68,9 @@ fun LauncherRoot(
     LaunchedEffect(homePresses) { menuFor = null }
     BackHandler { onScreen(if (screen == Screen.FAVOURITES) Screen.SETTINGS else Screen.HOME) }
 
-    // Lists need a solid ground; the home screen may let the wallpaper through.
-    val ground = when {
-        !state.settings.showWallpaper -> 1f
-        screen == Screen.HOME && letter == null -> 0.5f
-        else -> 0.88f
-    }
     CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
-        BoxWithConstraints(
-            Modifier.fillMaxSize().background(colors.background.copy(alpha = ground)).systemBarsPadding().displayCutoutPadding(),
-        ) {
+        Backdrop(state.settings, backdrop, home = screen == Screen.HOME && letter == null)
+        BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding()) {
             when (screen) {
                 Screen.HOME, Screen.APPS -> {
                     val railHeight = maxHeight * 0.66f
@@ -99,7 +103,7 @@ fun LauncherRoot(
                 }
                 Screen.SEARCH -> SearchPane(state, host::open, openMenu, host::searchWeb, { onScreen(Screen.HOME) })
                 Screen.SETTINGS -> SettingsPane(
-                    state, isDefaultHome, previewsAllowed, host::change, host::makeDefaultHome, host::openPreviewAccess,
+                    state, isDefaultHome, previewsAllowed, host::change, host::makeDefaultHome, host::openPreviewAccess, host::choosePicture,
                     onFavourites = { onScreen(Screen.FAVOURITES) },
                     onUnhide = host::toggleHidden,
                     onBack = { onScreen(Screen.HOME) },
@@ -109,5 +113,42 @@ fun LauncherRoot(
         }
         // Looked up by key so the sheet follows a rename and closes when the app is uninstalled.
         state.apps.find { it.key == menuFor }?.let { app -> AppSheet(app, state.settings, host) { menuFor = null } }
+    }
+}
+
+private val InGrey = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+
+private val Color.grey: Float get() = 0.2126f * red + 0.7152f * green + 0.0722f * blue
+
+/** What lies behind every screen: the theme's shade, or a picture or wallpaper dimmed by it. */
+@Composable
+private fun Backdrop(settings: Settings, backdrop: Backdrop?, home: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val picture = backdrop.takeIf { settings.background == Background.PICTURE }
+    val covered = picture == null && settings.background != Background.WALLPAPER
+    // Apps can't read the phone's wallpaper, so assume it may hold both black and white.
+    val needed = scrimFor(
+        ground = colors.background.grey,
+        text = colors.onSurfaceVariant.grey,
+        darkest = picture?.darkest ?: 0f,
+        brightest = picture?.brightest ?: 1f,
+        least = 0.2f,
+    )
+    val scrim = when {
+        covered -> 1f
+        home -> needed
+        else -> maxOf(needed, 0.88f)
+    }
+    Box(Modifier.fillMaxSize()) {
+        if (picture != null) {
+            Image(
+                picture.image,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                colorFilter = if (settings.pictureInGrey) InGrey else null,
+            )
+        }
+        Box(Modifier.fillMaxSize().background(colors.background.copy(alpha = scrim)))
     }
 }

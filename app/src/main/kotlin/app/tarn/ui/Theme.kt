@@ -10,6 +10,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import app.tarn.R
+import app.tarn.data.Background
 import app.tarn.data.Brightness
 import app.tarn.data.Palette
 import app.tarn.data.Settings
@@ -86,5 +88,10 @@ fun TarnTheme(settings: Settings, content: @Composable () -> Unit) {
         Palette.MONO -> if (dark) MonoDark else MonoLight
         Palette.LAKE -> if (dark) LakeDark else LakeLight
     }
-    MaterialTheme(colorScheme = shades.scheme(dark), typography = TarnType, content = content)
+    val scheme = shades.scheme(dark).let {
+        // Over a picture, secondary text moves towards the main text colour, so less of the picture needs covering.
+        if (settings.background == Background.PLAIN) it
+        else it.copy(onSurfaceVariant = lerp(shades.quiet, shades.text, 0.6f))
+    }
+    MaterialTheme(colorScheme = scheme, typography = TarnType, content = content)
 }

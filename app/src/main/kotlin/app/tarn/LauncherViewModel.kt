@@ -1,22 +1,30 @@
 package app.tarn
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.tarn.core.AppEntry
 import app.tarn.core.Section
 import app.tarn.core.buildSections
+import app.tarn.data.Backdrop
+import app.tarn.data.Background
 import app.tarn.data.NotificationListener
 import app.tarn.data.Preview
 import app.tarn.data.Settings
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 enum class Screen { HOME, APPS, SEARCH, SETTINGS, FAVOURITES }
 
@@ -54,6 +62,7 @@ fun launcherState(
     )
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val tarn = app as TarnApp
 
@@ -65,6 +74,21 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             .stateIn(viewModelScope, SharingStarted.Eagerly, LauncherState(settings = tarn.settings.settings.value))
 
     val screen = MutableStateFlow(Screen.HOME)
+
+    val backdrop: StateFlow<Backdrop?> = tarn.settings.settings
+        .map { if (it.background == Background.PICTURE) it.picture else null }
+        .distinctUntilChanged()
+        .mapLatest { name -> name?.let { tarn.backgrounds.load(it) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Makes the picture at [source] the background. */
+    fun usePicture(source: Uri, onFailure: () -> Unit) {
+        viewModelScope.launch {
+            val name = tarn.backgrounds.import(source) ?: return@launch onFailure()
+            tarn.settings.update { it.copy(background = Background.PICTURE, picture = name) }
+            tarn.backgrounds.keepOnly(name)
+        }
+    }
 
     /** Counts presses of the Home button, which also matter when the home screen is already showing. */
     val homePresses = MutableStateFlow(0)

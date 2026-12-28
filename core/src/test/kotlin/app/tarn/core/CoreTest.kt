@@ -82,6 +82,22 @@ class RailTest {
     }
 }
 
+class ContrastTest {
+    @Test fun `scrim is light over easy pictures and enough over hard ones`() {
+        val ground = 0.05f
+        val text = 0.83f
+        assertEquals(0.2f, scrimFor(ground, text, 0f, 0.2f, least = 0.2f), 0.001f)
+        val hard = scrimFor(ground, text, 0f, 1f, least = 0.2f)
+        assertTrue(contrast(text, 1f - hard + ground * hard) >= 5.0)
+        assertTrue(hard in 0.5f..0.8f)
+    }
+
+    @Test fun `dark text is protected from the dark parts`() {
+        val scrim = scrimFor(ground = 0.96f, text = 0.2f, darkest = 0f, brightest = 1f, least = 0.2f)
+        assertTrue(contrast(0.2f, 0.96f * scrim) >= 5.0)
+    }
+}
+
 class FavouritesTest {
     @Test fun `toggle adds then removes`() {
         assertEquals(listOf("a", "b"), listOf("a").toggled("b"))

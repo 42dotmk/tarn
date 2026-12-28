@@ -5,6 +5,7 @@ every other app is one slide along the letter edge away.
 
 - **Letter edge.** Slide a finger along it and that letter's apps open beside your thumb.
 - **Monochrome by default.** Black, white and greys, icons included. A colour theme, Lake, is in Settings.
+- **Background.** Plain, the phone's wallpaper, or a picture of your own, in colour or black and white.
 - **Search** works on part of a name, initials (`gm` finds Google Maps) and original names of renamed apps.
 - **Hold an app** for its shortcuts, or to favourite, rename, hide or uninstall it.
 - **Message previews** under favourites, if you allow notification access (`previews` build only).

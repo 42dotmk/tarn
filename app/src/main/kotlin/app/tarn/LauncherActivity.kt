@@ -15,6 +15,7 @@ import android.provider.Settings as SystemSettings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,6 +45,12 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
     private var previewsAllowed by mutableStateOf(false)
     private val askForRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshAccess() }
 
+    private val askForPicture = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { source ->
+        if (source != null) {
+            model.usePicture(source) { Toast.makeText(this, R.string.cannot_open_picture, Toast.LENGTH_SHORT).show() }
+        }
+    }
+
     private val iconSource = object : IconSource {
         override fun cached(app: AppEntry, mono: Boolean): AppIcon? = tarn.icons.cached(app, mono)
         override suspend fun load(app: AppEntry, mono: Boolean): AppIcon? = tarn.icons.load(app, mono)
@@ -56,13 +63,14 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
             val state by model.state.collectAsStateWithLifecycle()
             val screen by model.screen.collectAsStateWithLifecycle()
             val homePresses by model.homePresses.collectAsStateWithLifecycle()
+            val backdrop by model.backdrop.collectAsStateWithLifecycle()
             val dark = isDark(state.settings)
             LaunchedEffect(dark) {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                 enableEdgeToEdge(bars, bars)
             }
             CompositionLocalProvider(LocalIcons provides iconSource) {
-                LauncherRoot(state, screen, rememberClock(), isDefaultHome, previewsAllowed, homePresses, this) { model.screen.value = it }
+                LauncherRoot(state, screen, rememberClock(), backdrop, isDefaultHome, previewsAllowed, homePresses, this) { model.screen.value = it }
             }
         }
     }
@@ -142,6 +150,8 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
 
     /** Opens the system's list, because Android stops showing the prompt once it has been refused twice. */
     override fun makeDefaultHome() = start(Intent(SystemSettings.ACTION_HOME_SETTINGS))
+
+    override fun choosePicture() = askForPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
 
     private fun start(intent: Intent) {
         runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

@@ -37,6 +37,7 @@ import app.tarn.BuildConfig
 import app.tarn.LauncherState
 import app.tarn.R
 import app.tarn.core.AppEntry
+import app.tarn.data.Background
 import app.tarn.data.Brightness
 import app.tarn.data.ItemSize
 import app.tarn.data.Palette
@@ -90,9 +91,9 @@ private fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (
 }
 
 @Composable
-private fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+private fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, selected: T, body: String? = null, onSelect: (T) -> Unit) {
     Column(Modifier.fillMaxWidth().then(rowPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Labels(title, null)
+        Labels(title, body)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             options.forEachIndexed { i, (value, label) ->
                 SegmentedButton(
@@ -118,6 +119,7 @@ fun SettingsPane(
     onChange: ((Settings) -> Settings) -> Unit,
     onMakeDefault: () -> Unit,
     onPreviewAccess: () -> Unit,
+    onChoosePicture: () -> Unit,
     onFavourites: () -> Unit,
     onUnhide: (AppEntry) -> Unit,
     onBack: () -> Unit,
@@ -155,7 +157,31 @@ fun SettingsPane(
             s.itemSize,
         ) { choice -> onChange { it.copy(itemSize = choice) } }
         SwitchRow(stringResource(R.string.show_icons), stringResource(R.string.show_icons_body), s.showIcons) { on -> onChange { it.copy(showIcons = on) } }
-        SwitchRow(stringResource(R.string.show_wallpaper), stringResource(R.string.show_wallpaper_body), s.showWallpaper) { on -> onChange { it.copy(showWallpaper = on) } }
+        ChoiceRow(
+            stringResource(R.string.background),
+            listOf(
+                Background.PLAIN to stringResource(R.string.background_plain),
+                Background.PICTURE to stringResource(R.string.background_picture),
+                Background.WALLPAPER to stringResource(R.string.background_wallpaper),
+            ),
+            s.background,
+            body = stringResource(
+                when (s.background) {
+                    Background.PLAIN -> R.string.background_plain_body
+                    Background.PICTURE -> R.string.background_picture_body
+                    Background.WALLPAPER -> R.string.background_wallpaper_body
+                },
+            ),
+        ) { choice ->
+            // The first time, the choice takes effect once a picture has been picked.
+            if (choice == Background.PICTURE && s.picture == null) onChoosePicture() else onChange { it.copy(background = choice) }
+        }
+        if (s.background == Background.PICTURE) {
+            SwitchRow(stringResource(R.string.picture_grey), stringResource(R.string.picture_grey_body), s.pictureInGrey) { on ->
+                onChange { it.copy(pictureInGrey = on) }
+            }
+            LinkRow(stringResource(R.string.picture_change), null, onChoosePicture)
+        }
 
         GroupTitle(stringResource(R.string.settings_home))
         LinkRow(stringResource(R.string.settings_favourites), stringResource(R.string.settings_favourites_body, state.favourites.size), onFavourites)

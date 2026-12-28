@@ -12,6 +12,7 @@ import org.json.JSONObject
 
 enum class Palette { MONO, LAKE }
 enum class Brightness { SYSTEM, LIGHT, DARK }
+enum class Background { PLAIN, PICTURE, WALLPAPER }
 enum class ItemSize { SMALL, MEDIUM, LARGE }
 
 data class Settings(
@@ -19,7 +20,10 @@ data class Settings(
     val brightness: Brightness = Brightness.SYSTEM,
     val itemSize: ItemSize = ItemSize.LARGE,
     val showIcons: Boolean = true,
-    val showWallpaper: Boolean = false,
+    val background: Background = Background.PLAIN,
+    /** File name of the chosen picture, kept while another background is showing. */
+    val picture: String? = null,
+    val pictureInGrey: Boolean = false,
     val railOnLeft: Boolean = false,
     val favourites: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
@@ -64,7 +68,9 @@ class SettingsStore(context: Context) {
             .put("brightness", s.brightness.name)
             .put("itemSize", s.itemSize.name)
             .put("showIcons", s.showIcons)
-            .put("showWallpaper", s.showWallpaper)
+            .put("background", s.background.name)
+            .putOpt("picture", s.picture)
+            .put("pictureInGrey", s.pictureInGrey)
             .put("railOnLeft", s.railOnLeft)
             .put("favourites", JSONArray(s.favourites))
             .put("hidden", JSONArray(s.hidden))
@@ -80,7 +86,11 @@ class SettingsStore(context: Context) {
                 brightness = Brightness.entries.find { it.name == json.optString("brightness") } ?: base.brightness,
                 itemSize = ItemSize.entries.find { it.name == json.optString("itemSize") } ?: base.itemSize,
                 showIcons = json.optBoolean("showIcons", base.showIcons),
-                showWallpaper = json.optBoolean("showWallpaper", base.showWallpaper),
+                // Up to 0.1.3 the only choice was the phone's wallpaper, on or off.
+                background = Background.entries.find { it.name == json.optString("background") }
+                    ?: if (json.optBoolean("showWallpaper")) Background.WALLPAPER else base.background,
+                picture = json.optString("picture").ifEmpty { null },
+                pictureInGrey = json.optBoolean("pictureInGrey", base.pictureInGrey),
                 railOnLeft = json.optBoolean("railOnLeft", base.railOnLeft),
                 favourites = json.optJSONArray("favourites").strings(),
                 hidden = json.optJSONArray("hidden").strings().toSet(),
