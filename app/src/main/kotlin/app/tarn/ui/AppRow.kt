@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -103,6 +106,7 @@ fun AppRow(
     modifier: Modifier = Modifier,
     gestures: Modifier = Modifier,
     preview: Preview? = null,
+    onReply: () -> Unit = {},
     padding: PaddingValues = PaddingValues(horizontal = 28.dp),
 ) {
     val colors = MaterialTheme.colorScheme
@@ -120,7 +124,7 @@ fun AppRow(
         horizontalArrangement = Arrangement.spacedBy(metrics.gap),
     ) {
         if (settings.showIcons) AppIconImage(app, settings, metrics.icon)
-        Column(Modifier.weight(1f, fill = false)) {
+        Column(Modifier.weight(1f, fill = preview?.canReply == true)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     app.label,
@@ -143,6 +147,11 @@ fun AppRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+        if (preview?.canReply == true) {
+            IconButton(onReply) {
+                Icon(painterResource(R.drawable.ic_reply), stringResource(R.string.reply_to, app.label), tint = colors.onSurfaceVariant)
             }
         }
     }

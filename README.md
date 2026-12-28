@@ -11,7 +11,8 @@ every other app is one slide along the letter edge away.
 - **Search** works on part of a name, initials (`gm` finds Google Maps) and original names of renamed apps.
 - **Hold an app** for its shortcuts, or to favourite, rename, hide or uninstall it.
 - **Hold and drag** a favourite to move it.
-- **Message previews** under favourites, if you allow notification access (`previews` build only).
+- **Message previews** under favourites, if you allow notification access (`previews` build only). Apps that
+  allow it, such as most messengers, can be answered from there.
 - **Private.** The app has no internet permission.
 
 ## Build
@@ -19,7 +20,7 @@ every other app is one slide along the letter edge away.
 Needs JDK 17 or newer and the Android SDK (platform 37.1).
 
     ./gradlew :app:assembleStandardDebug
-    ./gradlew :app:installPreviewsDebug   # with message previews, over adb
+    ./gradlew :app:installPreviewsDebug   # with message previews and replies, over adb
     ./gradlew test
 
 Play Protect blocks downloaded APKs that declare a notification listener, so the `standard` build has

@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,6 +33,7 @@ import app.tarn.core.AppEntry
 import app.tarn.core.scrimFor
 import app.tarn.data.Backdrop
 import app.tarn.data.Background
+import app.tarn.data.Conversation
 import app.tarn.data.Settings
 import app.tarn.data.WidgetOffer
 
@@ -47,6 +49,8 @@ interface LauncherHost : AppActions {
     fun change(change: (Settings) -> Settings)
     fun moveFavourite(app: AppEntry, step: Int)
     fun reorderFavourites(order: List<String>)
+    /** Sends what the user typed. False if the app no longer takes a reply. */
+    fun reply(app: AppEntry, conversation: Conversation, text: String): Boolean
     fun addWidget(offer: WidgetOffer)
     fun setUpWidget(id: Int)
     fun removeWidget(id: Int)
@@ -68,11 +72,15 @@ fun LauncherRoot(
     var menuFor by remember { mutableStateOf<String?>(null) }
     var editingWidget by remember { mutableStateOf<Int?>(null) }
     var letter by remember { mutableStateOf<Int?>(null) }
+    var replyFor by remember { mutableStateOf<String?>(null) }
+    val drafts = remember { mutableStateMapOf<String, String>() }
+    val openReply = { app: AppEntry -> replyFor = app.key }
     val openMenu = { app: AppEntry -> menuFor = app.key }
 
     // Pressing Home clears whatever is open over the home screen.
     LaunchedEffect(homePresses) {
         menuFor = null
+        replyFor = null
         editingWidget = null
     }
     LaunchedEffect(screen) { if (screen != Screen.HOME) editingWidget = null }
@@ -90,7 +98,7 @@ fun LauncherRoot(
                     val railTop = maxHeight - railHeight - 16.dp
                     if (screen == Screen.HOME) {
                         HomePane(
-                            state, clock, host::open, openMenu, host::reorderFavourites, host::openClock, host::openCalendar,
+                            state, clock, host::open, openMenu, openReply, host::reorderFavourites, host::openClock, host::openCalendar,
                             editingWidget = editingWidget,
                             onEditWidget = { editingWidget = it },
                             host = host,
@@ -99,7 +107,7 @@ fun LauncherRoot(
                             onChooseFavourites = { onScreen(Screen.FAVOURITES) },
                         )
                     } else {
-                        AppsPane(state, letter, railTop, railHeight, host::open, openMenu)
+                        AppsPane(state, letter, railTop, railHeight, host::open, openMenu, openReply)
                     }
                     DepthRail(
                         sections = state.sections,
@@ -117,7 +125,7 @@ fun LauncherRoot(
                             .height(railHeight),
                     )
                 }
-                Screen.SEARCH -> SearchPane(state, host::open, openMenu, host::searchWeb, { onScreen(Screen.HOME) })
+                Screen.SEARCH -> SearchPane(state, host::open, openMenu, openReply, host::searchWeb, { onScreen(Screen.HOME) })
                 Screen.SETTINGS -> SettingsPane(
                     state, isDefaultHome, previewsAllowed, host::change, host::makeDefaultHome, host::openPreviewAccess, host::choosePicture,
                     onFavourites = { onScreen(Screen.FAVOURITES) },
@@ -131,6 +139,19 @@ fun LauncherRoot(
         }
         // Looked up by key so the sheet follows a rename and closes when the app is uninstalled.
         state.apps.find { it.key == menuFor }?.let { app -> AppSheet(app, state.settings, host) { menuFor = null } }
+        state.apps.find { it.key == replyFor }?.let { app ->
+            ReplySheet(
+                app,
+                state.previewOf(app)?.conversations.orEmpty(),
+                drafts,
+                onSend = { conversation, text -> host.reply(app, conversation, text) },
+                onOpen = {
+                    replyFor = null
+                    host.open(app)
+                },
+                onDismiss = { replyFor = null },
+            )
+        }
     }
 }
 

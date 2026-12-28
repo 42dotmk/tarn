@@ -39,8 +39,8 @@
     <string name="settings_favourites">Favourites</string>
     <string name="settings_favourites_body">%1$d chosen</string>
     <string name="settings_notifications">Message previews</string>
-    <string name="settings_notifications_off">Off. Show new notifications under your favourites.</string>
-    <string name="settings_notifications_on">On. Previews stay on this phone.</string>
+    <string name="settings_notifications_off">Off. Show new messages under your apps and reply to them.</string>
+    <string name="settings_notifications_on">On. Messages stay on this phone.</string>
     <string name="settings_look">Look</string>
     <string name="palette">Theme</string>
     <string name="palette_mono">Monochrome</string>
@@ -93,4 +93,14 @@
     <string name="widget_set_up">Change widget settings</string>
     <string name="widget_remove">Remove</string>
     <string name="widget_done">Done</string>
+
+    <string name="reply_to">Reply in %1$s</string>
+    <string name="reply_hint">Write a reply</string>
+    <string name="reply_send">Send reply</string>
+    <string name="reply_you">You</string>
+    <string name="reply_open_app">Open app</string>
+    <string name="reply_none">%1$s doesn’t take replies to this one from outside the app.</string>
+    <string name="reply_gone">This message is no longer in your notifications. Open %1$s to answer it.</string>
+    <string name="reply_passed">Reply passed to %1$s</string>
+    <string name="reply_failed">%1$s didn’t accept the reply. Nothing was sent.</string>
 </resources>

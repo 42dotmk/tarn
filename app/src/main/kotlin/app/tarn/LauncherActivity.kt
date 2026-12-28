@@ -28,11 +28,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tarn.core.AppEntry
 import app.tarn.data.AppIcon
+import app.tarn.data.Conversation
 import app.tarn.data.NotificationListener
 import app.tarn.data.Settings
 import app.tarn.data.WidgetBoard
 import app.tarn.data.WidgetOffer
 import app.tarn.data.WidgetSlot
+import app.tarn.data.sendReply
 import app.tarn.ui.IconSource
 import app.tarn.ui.LauncherHost
 import app.tarn.ui.LauncherRoot
@@ -171,6 +173,13 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
 
     /** Opens the system's list, because Android stops showing the prompt once it has been refused twice. */
     override fun makeDefaultHome() = start(Intent(SystemSettings.ACTION_HOME_SETTINGS))
+
+    override fun reply(app: AppEntry, conversation: Conversation, text: String): Boolean {
+        val passed = conversation.reply?.let { sendReply(this, it, text) } == true
+        val message = getString(if (passed) R.string.reply_passed else R.string.reply_failed, app.label)
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        return passed
+    }
 
     override fun addWidget(offer: WidgetOffer) {
         dropNewWidget()

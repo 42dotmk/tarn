@@ -1,11 +1,16 @@
+@file:OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+
 package app.tarn
 
 import android.app.Activity
 import android.app.Application
+import android.app.Notification
+import android.app.PendingIntent
 import android.app.role.RoleManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.ShortcutInfo
@@ -28,7 +33,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -46,6 +55,9 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
+import androidx.core.app.RemoteInput
 import app.tarn.core.AppEntry
 import app.tarn.core.reorderedAs
 import app.tarn.data.AppIcon
@@ -53,7 +65,12 @@ import app.tarn.data.Backdrop
 import app.tarn.data.Background
 import app.tarn.data.BackgroundStore
 import app.tarn.data.Brightness
+import app.tarn.data.Conversation
 import app.tarn.data.ItemSize
+import app.tarn.data.Message
+import app.tarn.data.ReplyAction
+import app.tarn.data.conversationOf
+import app.tarn.data.sendReply
 import app.tarn.data.NotificationListener
 import app.tarn.data.Palette
 import app.tarn.data.Preview
@@ -70,6 +87,7 @@ import app.tarn.ui.LauncherRoot
 import app.tarn.ui.LocalIcons
 import app.tarn.ui.LocalWidgets
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import java.time.Duration
 import java.util.Locale
@@ -117,6 +135,7 @@ class ScreensTest {
         override fun searchWeb(query: String) {}
         override fun makeDefaultHome() {}
         override fun openPreviewAccess() {}
+        override fun reply(app: AppEntry, conversation: Conversation, text: String) = replies.add(conversation.key to text)
         override fun addWidget(offer: WidgetOffer) = change { it.copy(widgets = it.widgets + WidgetSlot(9, 100)) }
         override fun setUpWidget(id: Int) {}
         override fun removeWidget(id: Int) = change { s -> s.copy(widgets = s.widgets.filter { it.id != id }) }
@@ -179,8 +198,16 @@ class ScreensTest {
         override fun canSetUp(id: Int) = true
     }
 
-    private val previews = mapOf(
-        NotificationListener.previewKey("p.messages", 0) to Preview("Ana", "Are we still on for six?", 1, null),
+    private fun chat(key: String, name: String, text: String) =
+        Conversation(key, name, listOf(Message(null, "Running late"), Message(name, text)), ReplyAction(
+            PendingIntent.getBroadcast(RuntimeEnvironment.getApplication(), 0, Intent("x"), PendingIntent.FLAG_IMMUTABLE), emptyArray(),
+        ))
+    private val ana = chat("ana", "Ana", "Are we still on for six?")
+    private val marko = chat("marko", "Marko", "Call me")
+    private var chats by mutableStateOf(emptyList<Conversation>())
+    private val replies = mutableListOf<Pair<String, String>>()
+    private val previews get() = mapOf(
+        NotificationListener.previewKey("p.messages", 0) to Preview("Ana", "Are we still on for six?", chats),
     )
 
     private fun show() = compose.setContent {
@@ -373,6 +400,39 @@ class ScreensTest {
         compose.onNodeWithText("17:42").assertIsNotDisplayed()
     }
 
+    @Test fun `a reply goes only to the chosen person and only when sent`() {
+        chats = listOf(ana)
+        show()
+        shot("reply-home")
+        compose.onNodeWithContentDescription("Reply in Messages").performClick()
+        compose.onNodeWithContentDescription("Send reply").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextInput("Yes, see you")
+
+        // A newer message from someone else must not take over the reply being written.
+        chats = listOf(marko, ana)
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).assertTextContains("Yes, see you")
+        captureScreenRoboImage("build/shots/reply-sheet.png")
+        compose.onNodeWithText("Marko").performClick()
+        compose.onNode(hasSetTextAction()).assert(hasText("Yes, see you").not())
+        compose.onNodeWithText("Ana").performClick()
+        assertEquals(emptyList<Pair<String, String>>(), replies)
+        compose.onNodeWithContentDescription("Send reply").performClick()
+        assertEquals(listOf("ana" to "Yes, see you"), replies)
+    }
+
+    @Test fun `a message that went away can't be answered`() {
+        chats = listOf(ana, marko)
+        show()
+        compose.onNodeWithContentDescription("Reply in Messages").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("On my way")
+        chats = listOf(marko)
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).assertTextContains("On my way").performImeAction()
+        compose.onNodeWithContentDescription("Send reply").assertIsNotEnabled()
+        assertEquals(emptyList<Pair<String, String>>(), replies)
+    }
+
     @Test fun `widgets can be resized moved and removed`() {
         settings = settings.copy(palette = Palette.LAKE, widgets = listOf(WidgetSlot(1, 120)))
         show()
@@ -459,6 +519,46 @@ class LauncherActivityTest {
         compose.onNodeWithText("Monochrome").assertIsDisplayed()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("Search apps").assertIsDisplayed()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26, 36], application = Application::class)
+class ConversationTest {
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val send get() = PendingIntent.getBroadcast(context, 1, Intent("app.reply").setPackage("p.chat"), PendingIntent.FLAG_UPDATE_CURRENT or 0x02000000)
+
+    private fun notification(withReply: Boolean): Notification {
+        val ana = Person.Builder().setName("Ana").build()
+        val style = NotificationCompat.MessagingStyle(Person.Builder().setName("Me").build())
+            .addMessage("Dinner?", 1, ana).addMessage("Sure", 2, null as Person?).addMessage("At six", 3, ana)
+        val builder = NotificationCompat.Builder(context, "c").setSmallIcon(android.R.drawable.ic_dialog_email).setStyle(style)
+        builder.addAction(0, "Mark as read", send)
+        if (withReply) builder.addAction(
+            NotificationCompat.Action.Builder(0, "Reply", send).addRemoteInput(RemoteInput.Builder("answer").build()).build(),
+        )
+        return builder.build()
+    }
+
+    @Test fun `messages and reply are read from a chat notification`() {
+        val chat = checkNotNull(conversationOf("k", notification(withReply = true)))
+        assertEquals(listOf("Dinner?", "Sure", "At six"), chat.messages.map { it.text })
+        assertEquals(listOf("Ana", null, "Ana"), chat.messages.map { it.sender })
+        assertEquals(null, conversationOf("k", notification(withReply = false))?.reply)
+    }
+
+    @Test fun `a sent reply reaches the app with the typed text`() {
+        val reply = checkNotNull(conversationOf("k", notification(withReply = true))?.reply)
+        assertTrue(shadowOf(context).broadcastIntents.none { it.action == "app.reply" })
+        assertTrue(sendReply(context, reply, "See you"))
+        val received = shadowOf(context).broadcastIntents.single { it.action == "app.reply" }
+        assertEquals("See you", RemoteInput.getResultsFromIntent(received)?.getCharSequence("answer").toString())
+    }
+
+    @Test fun `a withdrawn reply action is reported`() {
+        val reply = checkNotNull(conversationOf("k", notification(withReply = true))?.reply)
+        send.cancel()
+        assertEquals(false, sendReply(context, reply, "See you"))
     }
 }
 

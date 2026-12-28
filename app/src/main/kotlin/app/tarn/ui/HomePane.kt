@@ -99,6 +99,7 @@ fun HomePane(
     clock: ClockFace,
     onOpen: (AppEntry) -> Unit,
     onMenu: (AppEntry) -> Unit,
+    onReply: (AppEntry) -> Unit,
     onReorder: (List<String>) -> Unit,
     onClock: () -> Unit,
     onDate: () -> Unit,
@@ -159,7 +160,7 @@ fun HomePane(
                     }
                 }
                 when {
-                    state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, onOpen, onMenu, onReorder)
+                    state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, onOpen, onMenu, onReply, onReorder)
                     state.loaded -> Column(
                         Modifier.padding(start = 28.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),

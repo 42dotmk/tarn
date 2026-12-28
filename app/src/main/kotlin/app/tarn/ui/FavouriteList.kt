@@ -68,6 +68,7 @@ fun FavouriteList(
     viewport: () -> LayoutCoordinates?,
     onOpen: (AppEntry) -> Unit,
     onMenu: (AppEntry) -> Unit,
+    onReply: (AppEntry) -> Unit,
     onReorder: (List<String>) -> Unit,
 ) {
     val view = LocalView.current
@@ -177,6 +178,7 @@ fun FavouriteList(
                         onOpen = { open() },
                         onMenu = null,
                         preview = state.previewOf(app),
+                        onReply = { onReply(app) },
                         gestures = Modifier
                             .semantics {
                                 onLongClick { menu(); true }

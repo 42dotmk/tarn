@@ -1,7 +1,6 @@
 package app.tarn.data
 
 import android.app.Notification
-import android.app.PendingIntent
 import android.content.Context
 import android.os.UserManager
 import android.service.notification.NotificationListenerService
@@ -11,8 +10,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** The newest notification of one app. Held in memory only. */
-data class Preview(val title: String, val text: String, val count: Int, val open: PendingIntent?)
+/** What one app has waiting: its newest notification in short, and all of them in full. Held in memory only. */
+data class Preview(val title: String, val text: String, val conversations: List<Conversation> = emptyList()) {
+    val canReply get() = conversations.any { it.reply != null }
+}
 
 /** Keeps [previews] in step with the notification shade, once the user has granted access. */
 class NotificationListener : NotificationListenerService() {
@@ -32,12 +33,9 @@ class NotificationListener : NotificationListenerService() {
             .filter { it.isClearable && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
             .groupBy { previewKey(it.packageName, users.getSerialNumberForUser(it.user)) }
             .mapNotNull { (key, items) ->
-                val newest = items.maxBy { it.postTime }
-                val extras = newest.notification.extras
-                val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
-                val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty().trim()
-                if (title.isEmpty() && text.isEmpty()) null
-                else key to Preview(title, text, items.size, newest.notification.contentIntent)
+                val conversations = items.sortedByDescending { it.postTime }.mapNotNull { conversationOf(it.key, it.notification) }
+                val newest = conversations.firstOrNull() ?: return@mapNotNull null
+                key to Preview(newest.title, newest.messages.lastOrNull()?.text.orEmpty(), conversations)
             }
             .toMap()
     }

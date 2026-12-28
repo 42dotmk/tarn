@@ -43,6 +43,7 @@ fun AppsPane(
     railHeight: Dp,
     onOpen: (AppEntry) -> Unit,
     onMenu: (AppEntry) -> Unit,
+    onReply: (AppEntry) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -98,6 +99,7 @@ fun AppsPane(
                         { onOpen(app) },
                         { onMenu(app) },
                         preview = state.previewOf(app),
+                        onReply = { onReply(app) },
                         modifier = Modifier.alpha(emphasis(selected, i)),
                     )
                 }
