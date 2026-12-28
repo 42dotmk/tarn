@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.tarn.BuildConfig
 import app.tarn.LauncherState
 import app.tarn.R
 import app.tarn.core.AppEntry
@@ -148,7 +149,7 @@ fun SettingsPane(
 
         GroupTitle(stringResource(R.string.settings_home))
         LinkRow(stringResource(R.string.settings_favourites), stringResource(R.string.settings_favourites_body, state.favourites.size), onFavourites)
-        LinkRow(
+        if (BuildConfig.PREVIEWS) LinkRow(
             stringResource(R.string.settings_notifications),
             stringResource(if (previewsAllowed) R.string.settings_notifications_on else R.string.settings_notifications_off),
             onPreviewAccess,

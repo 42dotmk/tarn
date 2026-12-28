@@ -11,8 +11,23 @@ android {
         applicationId = "app.tarn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
+    }
+
+    // Play Protect blocks downloaded APKs that declare a notification listener, so the
+    // standard build leaves it out. Install the previews build from a computer with adb.
+    flavorDimensions += "notifications"
+    productFlavors {
+        create("standard") {
+            dimension = "notifications"
+            isDefault = true
+            buildConfigField("boolean", "PREVIEWS", "false")
+        }
+        create("previews") {
+            dimension = "notifications"
+            buildConfigField("boolean", "PREVIEWS", "true")
+        }
     }
 
     buildTypes {
@@ -29,7 +44,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // Screen tests also save pictures to build/shots.

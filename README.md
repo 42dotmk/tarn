@@ -7,15 +7,19 @@ every other app is one slide along the letter edge away.
 - **Monochrome by default.** Black, white and greys, icons included. A colour theme, Lake, is in Settings.
 - **Search** works on part of a name, initials (`gm` finds Google Maps) and original names of renamed apps.
 - **Hold an app** for its shortcuts, or to favourite, rename, hide or uninstall it.
-- **Message previews** under favourites, if you allow notification access.
+- **Message previews** under favourites, if you allow notification access (`previews` build only).
 - **Private.** The app has no internet permission.
 
 ## Build
 
 Needs JDK 17 or newer and the Android SDK (platform 37.1).
 
-    ./gradlew :app:assembleDebug
+    ./gradlew :app:assembleStandardDebug
+    ./gradlew :app:installPreviewsDebug   # with message previews, over adb
     ./gradlew test
+
+Play Protect blocks downloaded APKs that declare a notification listener, so the `standard` build has
+none.
 
 ## Layout
 
