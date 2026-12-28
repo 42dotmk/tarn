@@ -119,6 +119,8 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
     override fun moveFavourite(app: AppEntry, step: Int) =
         tarn.settings.moveFavourite(app.key, step, model.state.value.favourites.map { it.key }.toSet())
 
+    override fun reorderFavourites(order: List<String>) = tarn.settings.reorderFavourites(order)
+
     override fun openInfo(app: AppEntry) {
         if (!tarn.apps.openInfo(app)) couldNotOpen(app)
     }

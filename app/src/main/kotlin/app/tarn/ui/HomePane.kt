@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -97,6 +99,7 @@ fun HomePane(
     clock: ClockFace,
     onOpen: (AppEntry) -> Unit,
     onMenu: (AppEntry) -> Unit,
+    onReorder: (List<String>) -> Unit,
     onClock: () -> Unit,
     onDate: () -> Unit,
     onSearch: () -> Unit,
@@ -128,18 +131,15 @@ fun HomePane(
             ),
     ) {
         // The clock and favourites scroll as one. When they fit, the favourites rest at the bottom, by the thumb.
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { viewport = it }) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = maxHeight),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 ClockHeader(clock, onClock, onDate)
                 when {
-                    state.favourites.isNotEmpty() -> Column {
-                        state.favourites.forEach { app ->
-                            AppRow(app, settings, { onOpen(app) }, { onMenu(app) }, preview = state.previewOf(app))
-                        }
-                    }
+                    state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, onOpen, onMenu, onReorder)
                     state.loaded -> Column(
                         Modifier.padding(start = 28.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -14,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -30,7 +31,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.unit.dp
 import app.tarn.core.AppEntry
+import app.tarn.core.reorderedAs
 import app.tarn.data.AppIcon
 import app.tarn.data.Backdrop
 import app.tarn.data.Background
@@ -96,6 +99,7 @@ class ScreensTest {
         override fun choosePicture() { pickerOpened++ }
         override fun change(change: (Settings) -> Settings) { settings = change(settings) }
         override fun moveFavourite(app: AppEntry, step: Int) {}
+        override fun reorderFavourites(order: List<String>) = change { it.copy(favourites = it.favourites.reorderedAs(order)) }
         override fun shortcuts(app: AppEntry) = emptyList<ShortcutInfo>()
         override fun openShortcut(app: AppEntry, shortcut: ShortcutInfo) {}
         override fun toggleFavourite(app: AppEntry) = change { it.copy(favourites = it.favourites - app.key) }
@@ -263,6 +267,60 @@ class ScreensTest {
         compose.onNodeWithText("Remove from favourites").assertIsDisplayed().performClick()
         compose.waitForIdle()
         assertTrue(key("Camera") !in settings.favourites)
+    }
+
+    private fun favouriteNames() = settings.favourites.map { key -> apps.first { it.key == key }.label }
+
+    @Test fun `holding and dragging a favourite moves it`() {
+        show()
+        val row = compose.onNodeWithText("Phone")
+        val step = with(compose.density) { 60.dp.toPx() }
+        compose.mainClock.autoAdvance = false
+        row.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(700)
+        repeat(13) {
+            row.performTouchInput { moveBy(Offset(0f, step / 5)) }
+            compose.mainClock.advanceTimeBy(32)
+        }
+        compose.mainClock.advanceTimeBy(400)
+        shot("home-dragging")
+        row.performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        shot("home-dropped")
+        assertEquals(listOf("Messages", "Camera", "Browser", "Phone", "Music"), favouriteNames())
+        assertEquals(emptyList<String>(), opened)
+        compose.onNodeWithText("Remove from favourites").assertDoesNotExist()
+
+        // A second drag, upwards, starts from the new order.
+        compose.onNodeWithText("Music").performTouchInput {
+            down(center)
+            advanceEventTime(700)
+            repeat(10) { moveBy(Offset(0f, -step / 5)) }
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(listOf("Messages", "Camera", "Music", "Browser", "Phone"), favouriteNames())
+    }
+
+    @Test fun `dragging near the edge scrolls a long list`() {
+        settings = settings.copy(favourites = apps.take(14).map { it.key })
+        show()
+        val row = compose.onNodeWithText("Bank")
+        compose.mainClock.autoAdvance = false
+        row.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(700)
+        val pull = with(compose.density) { 100.dp.toPx() }
+        repeat(5) {
+            row.performTouchInput { moveBy(Offset(0f, pull)) }
+            compose.mainClock.advanceTimeBy(32)
+        }
+        compose.mainClock.advanceTimeBy(3000)
+        row.performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals("Bank", favouriteNames().last())
+        compose.onNodeWithText("17:42").assertIsNotDisplayed()
     }
 
     @Test fun `other panes`() {

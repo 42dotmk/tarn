@@ -45,6 +45,7 @@ interface LauncherHost : AppActions {
     fun choosePicture()
     fun change(change: (Settings) -> Settings)
     fun moveFavourite(app: AppEntry, step: Int)
+    fun reorderFavourites(order: List<String>)
 }
 
 @Composable
@@ -77,7 +78,7 @@ fun LauncherRoot(
                     val railTop = maxHeight - railHeight - 16.dp
                     if (screen == Screen.HOME) {
                         HomePane(
-                            state, clock, host::open, openMenu, host::openClock, host::openCalendar,
+                            state, clock, host::open, openMenu, host::reorderFavourites, host::openClock, host::openCalendar,
                             onSearch = { onScreen(Screen.SEARCH) },
                             onSettings = { onScreen(Screen.SETTINGS) },
                             onChooseFavourites = { onScreen(Screen.FAVOURITES) },

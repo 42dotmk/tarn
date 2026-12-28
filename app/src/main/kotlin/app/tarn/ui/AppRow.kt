@@ -98,8 +98,10 @@ fun AppRow(
     app: AppEntry,
     settings: Settings,
     onOpen: () -> Unit,
-    onMenu: () -> Unit,
+    /** Runs when the row is held. Null when [gestures] handles holding itself. */
+    onMenu: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    gestures: Modifier = Modifier,
     preview: Preview? = null,
     padding: PaddingValues = PaddingValues(horizontal = 28.dp),
 ) {
@@ -109,6 +111,8 @@ fun AppRow(
         modifier = modifier
             .fillMaxWidth()
             .combinedClickable(onLongClick = onMenu, onClick = onOpen)
+            // Inside the click, so a finished drag can stop its release from counting as a tap.
+            .then(gestures)
             .heightIn(min = metrics.height)
             .padding(padding)
             .padding(vertical = 5.dp),

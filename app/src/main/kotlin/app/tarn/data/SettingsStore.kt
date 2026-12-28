@@ -3,6 +3,7 @@ package app.tarn.data
 import android.content.Context
 import androidx.core.content.edit
 import app.tarn.core.movedBy
+import app.tarn.core.reorderedAs
 import app.tarn.core.toggled
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +51,8 @@ class SettingsStore(context: Context) {
 
     fun moveFavourite(key: String, step: Int, visible: Set<String>) =
         update { it.copy(favourites = it.favourites.movedBy(key, step, visible)) }
+
+    fun reorderFavourites(order: List<String>) = update { it.copy(favourites = it.favourites.reorderedAs(order)) }
 
     fun toggleHidden(key: String) =
         update { it.copy(hidden = if (key in it.hidden) it.hidden - key else it.hidden + key) }

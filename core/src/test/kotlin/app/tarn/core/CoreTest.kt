@@ -104,6 +104,22 @@ class FavouritesTest {
         assertEquals(listOf("a"), listOf("a", "b").toggled("b"))
     }
 
+    @Test fun `new order leaves missing apps in place and ignores a stale list`() {
+        val saved = listOf("a", "gone", "b", "c")
+        assertEquals(listOf("c", "gone", "a", "b"), saved.reorderedAs(listOf("c", "a", "b")))
+        assertEquals(saved, saved.reorderedAs(listOf("c", "removed", "a")))
+    }
+
+    @Test fun `dragged row lands once halfway over a neighbour`() {
+        val heights = listOf(60f, 60f, 80f, 60f)
+        assertEquals(Drop(0, 29f), dropFor(heights, 0, 29f))
+        assertEquals(Drop(1, -29f), dropFor(heights, 0, 31f))
+        assertEquals(Drop(2, 0f), dropFor(heights, 0, 140f))
+        assertEquals(Drop(3, 800f), dropFor(heights, 0, 1000f))
+        assertEquals(Drop(1, 0f), dropFor(heights, 3, -140f))
+        assertEquals(listOf("b", "c", "a"), listOf("a", "b", "c").withMoved(0, 2))
+    }
+
     @Test fun `move steps over missing apps and stops at the ends`() {
         val saved = listOf("a", "gone", "b")
         assertEquals(listOf("b", "gone", "a"), saved.movedBy("b", -1, setOf("a", "b")))
