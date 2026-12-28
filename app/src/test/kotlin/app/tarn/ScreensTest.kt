@@ -1,7 +1,13 @@
 package app.tarn
 
+import android.app.Activity
 import android.app.Application
 import android.app.role.RoleManager
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
 import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -9,7 +15,13 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.TextView
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +32,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -29,6 +42,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.unit.dp
@@ -45,13 +59,19 @@ import app.tarn.data.Palette
 import app.tarn.data.Preview
 import app.tarn.data.Settings
 import app.tarn.data.SettingsStore
+import app.tarn.data.WidgetOffer
+import app.tarn.data.WidgetSlot
+import app.tarn.data.WidgetSource
+import app.tarn.data.WidgetView
 import app.tarn.ui.ClockFace
 import app.tarn.ui.IconSource
 import app.tarn.ui.LauncherHost
 import app.tarn.ui.LauncherRoot
 import app.tarn.ui.LocalIcons
+import app.tarn.ui.LocalWidgets
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
+import java.time.Duration
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -64,6 +84,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 import org.robolectric.Shadows.shadowOf
 
 private val names = listOf(
@@ -96,6 +117,9 @@ class ScreensTest {
         override fun searchWeb(query: String) {}
         override fun makeDefaultHome() {}
         override fun openPreviewAccess() {}
+        override fun addWidget(offer: WidgetOffer) = change { it.copy(widgets = it.widgets + WidgetSlot(9, 100)) }
+        override fun setUpWidget(id: Int) {}
+        override fun removeWidget(id: Int) = change { s -> s.copy(widgets = s.widgets.filter { it.id != id }) }
         override fun choosePicture() { pickerOpened++ }
         override fun change(change: (Settings) -> Settings) { settings = change(settings) }
         override fun moveFavourite(app: AppEntry, step: Int) {}
@@ -129,12 +153,38 @@ class ScreensTest {
         override suspend fun load(app: AppEntry, mono: Boolean) = cached(app, mono)
     }
 
+    private var holdWidget: () -> Unit = {}
+    private val widgets = object : WidgetSource {
+        override val revision = 0
+        override suspend fun offers() = listOf("Agenda", "Month").map { name ->
+            WidgetOffer("Calendar", name, false, 0, AppWidgetProviderInfo().apply { provider = ComponentName("p.calendar", name) })
+        }
+        override suspend fun preview(offer: WidgetOffer) = null
+        override fun view(id: Int, onHold: () -> Unit): View? {
+            if (id == 404) return null
+            holdWidget = onHold
+            if (id == 5) return WidgetView(RuntimeEnvironment.getApplication()).apply {
+                this.onHold = onHold
+                addView(Button(context).apply { setOnClickListener { opened += "widget button" } }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            }
+            return TextView(RuntimeEnvironment.getApplication()).apply {
+                text = "Widget $id"
+                textSize = 20f
+                setTextColor(Color.WHITE)
+                setPadding(48, 48, 48, 48)
+                background = GradientDrawable().apply { setColor(Color.rgb(30, 110, 220)); cornerRadius = 60f }
+            }
+        }
+        override fun resized(id: Int, widthDp: Int, heightDp: Int) {}
+        override fun canSetUp(id: Int) = true
+    }
+
     private val previews = mapOf(
         NotificationListener.previewKey("p.messages", 0) to Preview("Ana", "Are we still on for six?", 1, null),
     )
 
     private fun show() = compose.setContent {
-        CompositionLocalProvider(LocalIcons provides icons) {
+        CompositionLocalProvider(LocalIcons provides icons, LocalWidgets provides widgets) {
             LauncherRoot(
                 launcherState(apps, settings, previews, Locale.ENGLISH), screen,
                 ClockFace("17:42", "Monday 28 December", "07:15"), backdrop, false, false, 0, host,
@@ -323,6 +373,66 @@ class ScreensTest {
         compose.onNodeWithText("17:42").assertIsNotDisplayed()
     }
 
+    @Test fun `widgets can be resized moved and removed`() {
+        settings = settings.copy(palette = Palette.LAKE, widgets = listOf(WidgetSlot(1, 120)))
+        show()
+        shot("widgets-colour")
+        settings = settings.copy(palette = Palette.MONO)
+        compose.waitForIdle()
+        shot("widgets-mono")
+        settings = settings.copy(widgets = settings.widgets + WidgetSlot(404, 80))
+        compose.waitForIdle()
+        compose.onNodeWithText("This widget’s app isn’t available. Tap to remove it.").performClick()
+        compose.onNodeWithContentDescription("Move widget up").performClick()
+        assertEquals(listOf(404, 1), settings.widgets.map { it.id })
+        compose.onNodeWithText("Remove").performClick()
+        assertEquals(listOf(1), settings.widgets.map { it.id })
+
+        compose.runOnIdle { holdWidget() }
+        compose.waitForIdle()
+        shot("widgets-editing")
+        compose.onNodeWithContentDescription("Drag to change the height").performTouchInput { swipe(center, center + Offset(0f, 80.dp.toPx()), 300) }
+        assertTrue(settings.widgets.single().height in 170..200)
+    }
+
+    @Test fun `a widget takes taps and holding it opens its controls`() {
+        settings = settings.copy(widgets = listOf(WidgetSlot(5, 120)))
+        show()
+        val density = compose.density.density
+        val middle = Offset(200 * density, 250 * density)
+        fun wait(millis: Long) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
+            compose.mainClock.advanceTimeBy(millis)
+        }
+        compose.onRoot().performTouchInput { click(middle) }
+        wait(100)
+        assertEquals(listOf("widget button"), opened)
+
+        // Swiping up across it searches, and neither presses nor holds it.
+        compose.onRoot().performTouchInput { swipe(middle, middle - Offset(0f, 150 * density), 200) }
+        wait(800)
+        assertEquals(Screen.SEARCH, screen)
+        screen = Screen.HOME
+        compose.waitForIdle()
+        compose.onNodeWithText("Remove").assertDoesNotExist()
+
+        compose.onRoot().performTouchInput { down(middle) }
+        wait(900)
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Remove").assertIsDisplayed()
+        assertEquals(Screen.HOME, screen)
+        assertEquals(listOf("widget button"), opened)
+    }
+
+    @Test fun `picking a widget adds it`() {
+        screen = Screen.WIDGETS
+        show()
+        shot("widget-picker")
+        compose.onNodeWithText("Month").performClick()
+        assertEquals(listOf(WidgetSlot(9, 100)), settings.widgets)
+    }
+
     @Test fun `other panes`() {
         screen = Screen.SETTINGS
         show()
@@ -350,6 +460,33 @@ class LauncherActivityTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("Search apps").assertIsDisplayed()
     }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26, 36], application = TarnApp::class)
+class AddWidgetTest {
+    private val app get() = RuntimeEnvironment.getApplication() as TarnApp
+    private val offer = WidgetOffer("Test", "Test", false, 0, AppWidgetProviderInfo().apply {
+        provider = ComponentName("p.test", "Widget")
+        minHeight = 90
+    }.also { ReflectionHelpers.setField(it, "providerInfo", ActivityInfo().apply { applicationInfo = ApplicationInfo() }) })
+
+    private fun activity() = Robolectric.buildActivity(LauncherActivity::class.java).setup().get()
+
+    /** Android's permission question comes up first; [answer] is what the user picks. */
+    private fun addAndAnswer(answer: Int): List<WidgetSlot> {
+        val activity = activity()
+        activity.addWidget(offer)
+        val question = shadowOf(activity).nextStartedActivityForResult.intent
+        assertEquals(AppWidgetManager.ACTION_APPWIDGET_BIND, question.action)
+        assertEquals(0, app.settings.settings.value.widgets.size)
+        shadowOf(activity).receiveResult(question, answer, null)
+        return app.settings.settings.value.widgets
+    }
+
+    @Test fun `an allowed widget lands on the home screen`() = assertEquals(1, addAndAnswer(Activity.RESULT_OK).size)
+
+    @Test fun `a refused widget is not added`() = assertEquals(0, addAndAnswer(Activity.RESULT_CANCELED).size)
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -388,12 +525,13 @@ class SettingsStoreTest {
             toggleFavourite("a")
             toggleHidden("b")
             rename("c", " Camera roll ")
+            update { it.copy(widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false) }
             update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true) }
             update { it.copy(palette = Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true) }
         }
         val restored = SettingsStore(context).settings.value
         assertEquals(
-            Settings(Palette.LAKE, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll")),
+            Settings(Palette.LAKE, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false),
             restored,
         )
     }

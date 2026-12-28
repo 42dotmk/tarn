@@ -77,4 +77,20 @@
     <string name="move_down">Move %1$s down</string>
     <string name="on_home">On your home screen</string>
     <string name="all_apps">All apps</string>
+
+    <string name="widget_add">Add a widget</string>
+    <string name="widget_add_body">Widgets sit under the clock, as wide as the screen allows.</string>
+    <string name="widget_none">None of your apps offers a widget.</string>
+    <string name="settings_widgets_body">Show widgets from your apps under the clock.</string>
+    <string name="settings_widgets_hold">Hold one on the home screen to resize, move or remove it.</string>
+    <string name="widgets_grey">Black and white widgets</string>
+    <string name="widgets_grey_body">Turn off to see widgets in their own colours.</string>
+    <string name="widget_gone">This widget’s app isn’t available. Tap to remove it.</string>
+    <string name="widget_failed">That widget could not be added</string>
+    <string name="widget_resize">Drag to change the height</string>
+    <string name="widget_up">Move widget up</string>
+    <string name="widget_down">Move widget down</string>
+    <string name="widget_set_up">Change widget settings</string>
+    <string name="widget_remove">Remove</string>
+    <string name="widget_done">Done</string>
 </resources>

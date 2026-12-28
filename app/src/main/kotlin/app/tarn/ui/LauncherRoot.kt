@@ -33,6 +33,7 @@ import app.tarn.core.scrimFor
 import app.tarn.data.Backdrop
 import app.tarn.data.Background
 import app.tarn.data.Settings
+import app.tarn.data.WidgetOffer
 
 /** Everything the screens ask of the activity. */
 interface LauncherHost : AppActions {
@@ -46,6 +47,9 @@ interface LauncherHost : AppActions {
     fun change(change: (Settings) -> Settings)
     fun moveFavourite(app: AppEntry, step: Int)
     fun reorderFavourites(order: List<String>)
+    fun addWidget(offer: WidgetOffer)
+    fun setUpWidget(id: Int)
+    fun removeWidget(id: Int)
 }
 
 @Composable
@@ -62,12 +66,20 @@ fun LauncherRoot(
 ) = TarnTheme(state.settings) {
     val colors = MaterialTheme.colorScheme
     var menuFor by remember { mutableStateOf<String?>(null) }
+    var editingWidget by remember { mutableStateOf<Int?>(null) }
     var letter by remember { mutableStateOf<Int?>(null) }
     val openMenu = { app: AppEntry -> menuFor = app.key }
 
     // Pressing Home clears whatever is open over the home screen.
-    LaunchedEffect(homePresses) { menuFor = null }
-    BackHandler { onScreen(if (screen == Screen.FAVOURITES) Screen.SETTINGS else Screen.HOME) }
+    LaunchedEffect(homePresses) {
+        menuFor = null
+        editingWidget = null
+    }
+    LaunchedEffect(screen) { if (screen != Screen.HOME) editingWidget = null }
+    BackHandler {
+        editingWidget = null
+        onScreen(if (screen == Screen.FAVOURITES || screen == Screen.WIDGETS) Screen.SETTINGS else Screen.HOME)
+    }
 
     CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
         Backdrop(state.settings, backdrop, home = screen == Screen.HOME && letter == null)
@@ -79,6 +91,9 @@ fun LauncherRoot(
                     if (screen == Screen.HOME) {
                         HomePane(
                             state, clock, host::open, openMenu, host::reorderFavourites, host::openClock, host::openCalendar,
+                            editingWidget = editingWidget,
+                            onEditWidget = { editingWidget = it },
+                            host = host,
                             onSearch = { onScreen(Screen.SEARCH) },
                             onSettings = { onScreen(Screen.SETTINGS) },
                             onChooseFavourites = { onScreen(Screen.FAVOURITES) },
@@ -106,9 +121,11 @@ fun LauncherRoot(
                 Screen.SETTINGS -> SettingsPane(
                     state, isDefaultHome, previewsAllowed, host::change, host::makeDefaultHome, host::openPreviewAccess, host::choosePicture,
                     onFavourites = { onScreen(Screen.FAVOURITES) },
+                    onWidgets = { onScreen(Screen.WIDGETS) },
                     onUnhide = host::toggleHidden,
                     onBack = { onScreen(Screen.HOME) },
                 )
+                Screen.WIDGETS -> WidgetPicker(state.settings, host::addWidget, { onScreen(Screen.SETTINGS) })
                 Screen.FAVOURITES -> FavouritesPane(state, host::toggleFavourite, host::moveFavourite, { onScreen(Screen.SETTINGS) })
             }
         }

@@ -44,7 +44,7 @@ import app.tarn.data.Palette
 import app.tarn.data.Settings
 
 @Composable
-private fun PaneTitle(title: String, onBack: () -> Unit) {
+internal fun PaneTitle(title: String, onBack: () -> Unit) {
     Row(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), tint = MaterialTheme.colorScheme.onBackground) }
         Text(
@@ -57,7 +57,7 @@ private fun PaneTitle(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun GroupTitle(text: String) {
+internal fun GroupTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
@@ -121,6 +121,7 @@ fun SettingsPane(
     onPreviewAccess: () -> Unit,
     onChoosePicture: () -> Unit,
     onFavourites: () -> Unit,
+    onWidgets: () -> Unit,
     onUnhide: (AppEntry) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -185,6 +186,16 @@ fun SettingsPane(
 
         GroupTitle(stringResource(R.string.settings_home))
         LinkRow(stringResource(R.string.settings_favourites), stringResource(R.string.settings_favourites_body, state.favourites.size), onFavourites)
+        LinkRow(
+            stringResource(R.string.widget_add),
+            stringResource(if (s.widgets.isEmpty()) R.string.settings_widgets_body else R.string.settings_widgets_hold),
+            onWidgets,
+        )
+        if (s.widgets.isNotEmpty() && s.palette == Palette.MONO) {
+            SwitchRow(stringResource(R.string.widgets_grey), stringResource(R.string.widgets_grey_body), s.widgetsInGrey) { on ->
+                onChange { it.copy(widgetsInGrey = on) }
+            }
+        }
         if (BuildConfig.PREVIEWS) LinkRow(
             stringResource(R.string.settings_notifications),
             stringResource(if (previewsAllowed) R.string.settings_notifications_on else R.string.settings_notifications_off),

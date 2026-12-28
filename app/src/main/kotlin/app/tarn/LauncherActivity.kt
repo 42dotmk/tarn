@@ -30,10 +30,14 @@ import app.tarn.core.AppEntry
 import app.tarn.data.AppIcon
 import app.tarn.data.NotificationListener
 import app.tarn.data.Settings
+import app.tarn.data.WidgetBoard
+import app.tarn.data.WidgetOffer
+import app.tarn.data.WidgetSlot
 import app.tarn.ui.IconSource
 import app.tarn.ui.LauncherHost
 import app.tarn.ui.LauncherRoot
 import app.tarn.ui.LocalIcons
+import app.tarn.ui.LocalWidgets
 import app.tarn.ui.isDark
 import app.tarn.ui.rememberClock
 
@@ -49,6 +53,11 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
         if (source != null) {
             model.usePicture(source) { Toast.makeText(this, R.string.cannot_open_picture, Toast.LENGTH_SHORT).show() }
         }
+    }
+
+    private val widgets by lazy { WidgetBoard(this) }
+    private val askToBind = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) setUpNewWidget() else dropNewWidget()
     }
 
     private val iconSource = object : IconSource {
@@ -69,10 +78,20 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                 enableEdgeToEdge(bars, bars)
             }
-            CompositionLocalProvider(LocalIcons provides iconSource) {
+            CompositionLocalProvider(LocalIcons provides iconSource, LocalWidgets provides widgets) {
                 LauncherRoot(state, screen, rememberClock(), backdrop, isDefaultHome, previewsAllowed, homePresses, this) { model.screen.value = it }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        widgets.start()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        widgets.stop()
     }
 
     override fun onResume() {
@@ -153,6 +172,56 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
     /** Opens the system's list, because Android stops showing the prompt once it has been refused twice. */
     override fun makeDefaultHome() = start(Intent(SystemSettings.ACTION_HOME_SETTINGS))
 
+    override fun addWidget(offer: WidgetOffer) {
+        dropNewWidget()
+        val id = widgets.allocate()
+        model.newWidget = id
+        if (widgets.bind(id, offer.provider)) {
+            setUpNewWidget()
+        } else {
+            runCatching { askToBind.launch(widgets.askToBind(id, offer.provider)) }.onFailure { couldNotAddWidget() }
+        }
+    }
+
+    private fun setUpNewWidget() {
+        val id = model.newWidget ?: return
+        if (!widgets.mustSetUp(id)) placeNewWidget() else if (!widgets.setUp(id, SET_UP_NEW)) couldNotAddWidget()
+    }
+
+    private fun placeNewWidget() {
+        val id = model.newWidget ?: return
+        model.newWidget = null
+        tarn.settings.update { it.copy(widgets = it.widgets + WidgetSlot(id, widgets.firstHeight(id))) }
+        model.screen.value = Screen.HOME
+    }
+
+    private fun dropNewWidget() {
+        model.newWidget?.let(widgets::delete)
+        model.newWidget = null
+    }
+
+    private fun couldNotAddWidget() {
+        dropNewWidget()
+        Toast.makeText(this, R.string.widget_failed, Toast.LENGTH_SHORT).show()
+    }
+
+    override fun setUpWidget(id: Int) {
+        if (!widgets.setUp(id, SET_UP_AGAIN)) Toast.makeText(this, R.string.cannot_open_action, Toast.LENGTH_SHORT).show()
+    }
+
+    override fun removeWidget(id: Int) {
+        tarn.settings.update { s -> s.copy(widgets = s.widgets.filter { it.id != id }) }
+        widgets.delete(id)
+    }
+
+    // The widget host can only answer through this older callback.
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SET_UP_NEW) if (resultCode == RESULT_OK) placeNewWidget() else dropNewWidget()
+    }
+
     override fun choosePicture() = askForPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
 
     private fun start(intent: Intent) {
@@ -162,4 +231,9 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
 
     private fun couldNotOpen(app: AppEntry) =
         Toast.makeText(this, getString(R.string.cannot_open, app.label), Toast.LENGTH_SHORT).show()
+
+    private companion object {
+        const val SET_UP_NEW = 1
+        const val SET_UP_AGAIN = 2
+    }
 }

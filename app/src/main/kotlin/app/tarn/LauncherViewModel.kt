@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Screen { HOME, APPS, SEARCH, SETTINGS, FAVOURITES }
+enum class Screen { HOME, APPS, SEARCH, SETTINGS, FAVOURITES, WIDGETS }
 
 data class LauncherState(
     val loaded: Boolean = false,
@@ -89,6 +89,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             tarn.backgrounds.keepOnly(name)
         }
     }
+
+    /** The widget waiting for the user's permission or for its own set-up screen. */
+    var newWidget: Int? = null
 
     /** Counts presses of the Home button, which also matter when the home screen is already showing. */
     val homePresses = MutableStateFlow(0)

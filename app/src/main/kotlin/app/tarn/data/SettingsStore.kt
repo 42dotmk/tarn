@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import app.tarn.core.movedBy
 import app.tarn.core.reorderedAs
 import app.tarn.core.toggled
+import app.tarn.core.withMoved
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,13 @@ enum class Palette { MONO, LAKE }
 enum class Brightness { SYSTEM, LIGHT, DARK }
 enum class Background { PLAIN, PICTURE, WALLPAPER }
 enum class ItemSize { SMALL, MEDIUM, LARGE }
+
+/** A widget on the home screen. It is as wide as the screen allows; [height] is in dp. */
+data class WidgetSlot(val id: Int, val height: Int) {
+    companion object {
+        val HEIGHTS = 56f..560f
+    }
+}
 
 data class Settings(
     val palette: Palette = Palette.MONO,
@@ -29,7 +37,18 @@ data class Settings(
     val favourites: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
     val customLabels: Map<String, String> = emptyMap(),
-)
+    val widgets: List<WidgetSlot> = emptyList(),
+    /** Applies in the monochrome theme only. */
+    val widgetsInGrey: Boolean = true,
+) {
+    fun withWidgetHeight(id: Int, height: Int) =
+        copy(widgets = widgets.map { if (it.id == id) it.copy(height = height) else it })
+
+    fun withWidgetMoved(id: Int, step: Int): Settings {
+        val from = widgets.indexOfFirst { it.id == id }
+        return if (from < 0 || from + step !in widgets.indices) this else copy(widgets = widgets.withMoved(from, from + step))
+    }
+}
 
 /** Settings, kept in one JSON document so that a change is written all at once. */
 class SettingsStore(context: Context) {
@@ -78,6 +97,8 @@ class SettingsStore(context: Context) {
             .put("favourites", JSONArray(s.favourites))
             .put("hidden", JSONArray(s.hidden))
             .put("customLabels", JSONObject(s.customLabels))
+            .put("widgets", JSONArray(s.widgets.map { JSONObject().put("id", it.id).put("height", it.height) }))
+            .put("widgetsInGrey", s.widgetsInGrey)
             .toString()
 
         fun decode(text: String?): Settings {
@@ -98,6 +119,10 @@ class SettingsStore(context: Context) {
                 favourites = json.optJSONArray("favourites").strings(),
                 hidden = json.optJSONArray("hidden").strings().toSet(),
                 customLabels = labels.keys().asSequence().associateWith { labels.getString(it) },
+                widgets = json.optJSONArray("widgets")?.let { list ->
+                    List(list.length()) { list.getJSONObject(it) }.map { WidgetSlot(it.getInt("id"), it.getInt("height")) }
+                }.orEmpty(),
+                widgetsInGrey = json.optBoolean("widgetsInGrey", base.widgetsInGrey),
             )
         }
 

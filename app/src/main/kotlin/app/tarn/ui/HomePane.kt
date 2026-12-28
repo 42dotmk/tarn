@@ -102,6 +102,9 @@ fun HomePane(
     onReorder: (List<String>) -> Unit,
     onClock: () -> Unit,
     onDate: () -> Unit,
+    editingWidget: Int?,
+    onEditWidget: (Int?) -> Unit,
+    host: LauncherHost,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
     onChooseFavourites: () -> Unit,
@@ -111,10 +114,19 @@ fun HomePane(
     val type = MaterialTheme.typography
     val scroll = rememberScrollState()
     val settings = state.settings
+    var home by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var widgetArea by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Column(
         modifier
+            .onGloballyPositioned { home = it }
             .fillMaxSize()
-            .pointerInput(Unit) { detectTapGestures(onLongPress = { onSettings() }) }
+            .pointerInput(Unit) { 
+                detectTapGestures(onLongPress = { at ->
+                    // Widgets handle being held themselves, but as Android views they can't say so here.
+                    val area = home?.let { h -> widgetArea?.takeIf { it.isAttached }?.let { h.localBoundingBoxOf(it) } }
+                    if (area == null || at !in area) onSettings()
+                })
+            }
             .pointerInput(Unit) {
                 var travelled = 0f
                 detectVerticalDragGestures(
@@ -137,7 +149,15 @@ fun HomePane(
                 Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = maxHeight),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                ClockHeader(clock, onClock, onDate)
+                Column {
+                    ClockHeader(clock, onClock, onDate)
+                    if (settings.widgets.isNotEmpty()) {
+                        WidgetStack(
+                            settings, editingWidget, onEditWidget, host,
+                            Modifier.padding(start = 24.dp, bottom = 24.dp).onGloballyPositioned { widgetArea = it },
+                        )
+                    }
+                }
                 when {
                     state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, onOpen, onMenu, onReorder)
                     state.loaded -> Column(
