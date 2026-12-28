@@ -38,6 +38,7 @@ import app.tarn.LauncherState
 import app.tarn.R
 import app.tarn.core.AppEntry
 import app.tarn.data.Brightness
+import app.tarn.data.ItemSize
 import app.tarn.data.Palette
 import app.tarn.data.Settings
 
@@ -144,6 +145,15 @@ fun SettingsPane(
             ),
             s.brightness,
         ) { choice -> onChange { it.copy(brightness = choice) } }
+        ChoiceRow(
+            stringResource(R.string.item_size),
+            listOf(
+                ItemSize.SMALL to stringResource(R.string.size_small),
+                ItemSize.MEDIUM to stringResource(R.string.size_medium),
+                ItemSize.LARGE to stringResource(R.string.size_large),
+            ),
+            s.itemSize,
+        ) { choice -> onChange { it.copy(itemSize = choice) } }
         SwitchRow(stringResource(R.string.show_icons), stringResource(R.string.show_icons_body), s.showIcons) { on -> onChange { it.copy(showIcons = on) } }
         SwitchRow(stringResource(R.string.show_wallpaper), stringResource(R.string.show_wallpaper_body), s.showWallpaper) { on -> onChange { it.copy(showWallpaper = on) } }
 

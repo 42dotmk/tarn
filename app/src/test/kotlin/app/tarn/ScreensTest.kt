@@ -29,6 +29,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import app.tarn.core.AppEntry
 import app.tarn.data.AppIcon
 import app.tarn.data.Brightness
+import app.tarn.data.ItemSize
 import app.tarn.data.NotificationListener
 import app.tarn.data.Palette
 import app.tarn.data.Preview
@@ -140,6 +141,19 @@ class ScreensTest {
         assertEquals(listOf("Camera"), opened)
     }
 
+    @Test fun `app size setting changes the rows`() {
+        show()
+        fun rowGap() = compose.onNodeWithText("Music").fetchSemanticsNode().positionInRoot.y -
+            compose.onNodeWithText("Browser").fetchSemanticsNode().positionInRoot.y
+        val gaps = ItemSize.entries.map { size ->
+            settings = settings.copy(itemSize = size)
+            compose.waitForIdle()
+            shot("home-size-${size.name.lowercase()}")
+            rowGap()
+        }
+        assertEquals(gaps.sorted().distinct(), gaps)
+    }
+
     @Test fun `clock scrolls away with a long list of favourites`() {
         settings = settings.copy(favourites = apps.take(14).map { it.key })
         show()
@@ -242,17 +256,23 @@ class HomeOfferTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
 class SettingsStoreTest {
+    @Test fun `settings saved before app size existed keep their favourites`() {
+        val context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("tarn", 0).edit().putString("settings", """{"favourites":["a"]}""").commit()
+        assertEquals(Settings(favourites = listOf("a")), SettingsStore(context).settings.value)
+    }
+
     @Test fun `settings survive a restart`() {
         val context = RuntimeEnvironment.getApplication()
         SettingsStore(context).apply {
             toggleFavourite("a")
             toggleHidden("b")
             rename("c", " Camera roll ")
-            update { it.copy(palette = Palette.LAKE, railOnLeft = true) }
+            update { it.copy(palette = Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true) }
         }
         val restored = SettingsStore(context).settings.value
         assertEquals(
-            Settings(Palette.LAKE, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll")),
+            Settings(Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll")),
             restored,
         )
     }

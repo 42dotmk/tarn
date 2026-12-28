@@ -49,6 +49,10 @@
     <string name="brightness_system">System</string>
     <string name="brightness_light">Light</string>
     <string name="brightness_dark">Dark</string>
+    <string name="item_size">Font and icon size</string>
+    <string name="size_small">Small</string>
+    <string name="size_medium">Medium</string>
+    <string name="size_large">Large</string>
     <string name="show_icons">App icons</string>
     <string name="show_icons_body">Turn off for a text-only home screen.</string>
     <string name="show_wallpaper">Wallpaper</string>

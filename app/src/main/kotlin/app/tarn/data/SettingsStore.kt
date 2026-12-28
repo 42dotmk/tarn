@@ -12,10 +12,12 @@ import org.json.JSONObject
 
 enum class Palette { MONO, LAKE }
 enum class Brightness { SYSTEM, LIGHT, DARK }
+enum class ItemSize { SMALL, MEDIUM, LARGE }
 
 data class Settings(
     val palette: Palette = Palette.MONO,
     val brightness: Brightness = Brightness.SYSTEM,
+    val itemSize: ItemSize = ItemSize.LARGE,
     val showIcons: Boolean = true,
     val showWallpaper: Boolean = false,
     val railOnLeft: Boolean = false,
@@ -60,6 +62,7 @@ class SettingsStore(context: Context) {
         fun encode(s: Settings): String = JSONObject()
             .put("palette", s.palette.name)
             .put("brightness", s.brightness.name)
+            .put("itemSize", s.itemSize.name)
             .put("showIcons", s.showIcons)
             .put("showWallpaper", s.showWallpaper)
             .put("railOnLeft", s.railOnLeft)
@@ -75,6 +78,7 @@ class SettingsStore(context: Context) {
             return Settings(
                 palette = Palette.entries.find { it.name == json.optString("palette") } ?: base.palette,
                 brightness = Brightness.entries.find { it.name == json.optString("brightness") } ?: base.brightness,
+                itemSize = ItemSize.entries.find { it.name == json.optString("itemSize") } ?: base.itemSize,
                 showIcons = json.optBoolean("showIcons", base.showIcons),
                 showWallpaper = json.optBoolean("showWallpaper", base.showWallpaper),
                 railOnLeft = json.optBoolean("railOnLeft", base.railOnLeft),

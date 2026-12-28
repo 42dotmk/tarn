@@ -33,7 +33,6 @@ import app.tarn.core.groupTop
 import kotlin.math.roundToInt
 
 private val HeaderHeight = 44.dp
-private val RowHeight = 60.dp
 
 /** Every app by letter. While [selected] is set, that letter's apps open beside the thumb and the rest dim. */
 @Composable
@@ -50,17 +49,18 @@ fun AppsPane(
     val sections = state.sections
     val headerIndex = remember(sections) { sections.runningFold(0) { at, section -> at + 1 + section.apps.size } }
     val density = LocalDensity.current
+    val rowHeight = state.settings.itemSize.metrics.height
     val left = state.settings.railOnLeft
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val viewport = maxHeight
-        LaunchedEffect(selected, sections) {
+        LaunchedEffect(selected, sections, rowHeight) {
             val section = selected?.let(sections::getOrNull) ?: return@LaunchedEffect
             with(density) {
                 val thumb = railTop + railHeight * ((selected + 0.5f) / sections.size)
                 val top = groupTop(
-                    thumbY = (thumb - HeaderHeight - RowHeight / 2).toPx(),
-                    groupHeight = (HeaderHeight + RowHeight * section.apps.size).toPx(),
+                    thumbY = (thumb - HeaderHeight - rowHeight / 2).toPx(),
+                    groupHeight = (HeaderHeight + rowHeight * section.apps.size).toPx(),
                     viewportBottom = viewport.toPx(),
                     minTop = 24.dp.toPx(),
                 )

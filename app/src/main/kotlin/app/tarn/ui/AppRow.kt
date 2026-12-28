@@ -28,13 +28,15 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.tarn.R
 import app.tarn.core.AppEntry
 import app.tarn.data.AppIcon
+import app.tarn.data.ItemSize
 import app.tarn.data.Palette
 import app.tarn.data.Preview
 import app.tarn.data.Settings
@@ -46,6 +48,16 @@ interface IconSource {
 }
 
 val LocalIcons = staticCompositionLocalOf<IconSource> { error("No icon source") }
+
+/** How large an app's name, icon and row are drawn in lists. Rows never go below a 48 dp touch target. */
+class RowMetrics(val text: TextUnit, val line: TextUnit, val icon: Dp, val gap: Dp, val height: Dp)
+
+val ItemSize.metrics: RowMetrics
+    get() = when (this) {
+        ItemSize.SMALL -> RowMetrics(15.sp, 20.sp, 28.dp, 14.dp, 48.dp)
+        ItemSize.MEDIUM -> RowMetrics(18.sp, 24.sp, 34.dp, 16.dp, 54.dp)
+        ItemSize.LARGE -> RowMetrics(21.sp, 27.sp, 40.dp, 18.dp, 60.dp)
+    }
 
 private val IconShape = RoundedCornerShape(percent = 34)
 
@@ -60,7 +72,7 @@ private val GreysOnDark = greys(0.11f, 0.80f)
 private val GreysOnLight = greys(0.20f, 0.93f)
 
 @Composable
-fun AppIconImage(app: AppEntry, settings: Settings, size: Dp = 40.dp) {
+fun AppIconImage(app: AppEntry, settings: Settings, size: Dp) {
     val mono = settings.palette == Palette.MONO
     val source = LocalIcons.current
     val icon by produceState(source.cached(app, mono), app.key, app.revision, mono) { value = source.load(app, mono) }
@@ -89,26 +101,26 @@ fun AppRow(
     onMenu: () -> Unit,
     modifier: Modifier = Modifier,
     preview: Preview? = null,
-    style: TextStyle = MaterialTheme.typography.titleLarge,
     padding: PaddingValues = PaddingValues(horizontal = 28.dp),
 ) {
     val colors = MaterialTheme.colorScheme
+    val metrics = settings.itemSize.metrics
     Row(
         modifier = modifier
             .fillMaxWidth()
             .combinedClickable(onLongClick = onMenu, onClick = onOpen)
-            .heightIn(min = 60.dp)
+            .heightIn(min = metrics.height)
             .padding(padding)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(metrics.gap),
     ) {
-        if (settings.showIcons) AppIconImage(app, settings)
+        if (settings.showIcons) AppIconImage(app, settings, metrics.icon)
         Column(Modifier.weight(1f, fill = false)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     app.label,
-                    style = style,
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = metrics.text, lineHeight = metrics.line),
                     color = colors.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
