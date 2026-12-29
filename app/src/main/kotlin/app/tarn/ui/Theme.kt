@@ -29,11 +29,16 @@ private fun onest(weight: FontWeight) =
 
 private val Onest = FontFamily(onest(FontWeight.Light), onest(FontWeight.Normal), onest(FontWeight.Medium), onest(FontWeight.SemiBold))
 
+/** Tall, narrow and heavy, for the clock alone. */
+private val BigShoulders = FontFamily(
+    Font(R.font.big_shoulders, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800))),
+)
+
 private fun type(size: Int, line: Int, weight: FontWeight, tracking: Double = 0.0) =
     TextStyle(fontFamily = Onest, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.sp)
 
 private val TarnType = Typography(
-    displayLarge = type(84, 88, FontWeight.Light, -3.0),
+    displayLarge = TextStyle(fontFamily = BigShoulders, fontWeight = FontWeight.ExtraBold, fontSize = 104.sp, lineHeight = 104.sp),
     headlineSmall = type(24, 30, FontWeight.Medium, -0.3),
     titleLarge = type(21, 27, FontWeight.Medium, -0.2),
     titleMedium = type(17, 23, FontWeight.Medium),

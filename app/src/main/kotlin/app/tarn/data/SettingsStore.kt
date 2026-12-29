@@ -33,6 +33,8 @@ data class Settings(
     /** File name of the chosen picture, kept while another background is showing. */
     val picture: String? = null,
     val pictureInGrey: Boolean = false,
+    /** Frosted glass over the picture behind the clock and app names. */
+    val frosted: Boolean = true,
     val railOnLeft: Boolean = false,
     val favourites: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
@@ -93,6 +95,7 @@ class SettingsStore(context: Context) {
             .put("background", s.background.name)
             .putOpt("picture", s.picture)
             .put("pictureInGrey", s.pictureInGrey)
+            .put("frosted", s.frosted)
             .put("railOnLeft", s.railOnLeft)
             .put("favourites", JSONArray(s.favourites))
             .put("hidden", JSONArray(s.hidden))
@@ -115,6 +118,7 @@ class SettingsStore(context: Context) {
                     ?: if (json.optBoolean("showWallpaper")) Background.WALLPAPER else base.background,
                 picture = json.optString("picture").ifEmpty { null },
                 pictureInGrey = json.optBoolean("pictureInGrey", base.pictureInGrey),
+                frosted = json.optBoolean("frosted", base.frosted),
                 railOnLeft = json.optBoolean("railOnLeft", base.railOnLeft),
                 favourites = json.optJSONArray("favourites").strings(),
                 hidden = json.optJSONArray("hidden").strings().toSet(),

@@ -7,7 +7,8 @@ every other app is one slide along the letter edge away.
 - **Monochrome by default.** Black, white and greys, icons included. A colour theme, Lake, is in Settings.
 - **Widgets** from other apps, under the clock. Hold one to resize, move or remove it. In the monochrome theme
   they are drawn in greys.
-- **Background.** Plain, the phone's wallpaper, or a picture of your own, in colour or black and white.
+- **Background.** Plain, the phone's wallpaper, or a picture of your own, in colour or black and white,
+  behind frosted glass that clears towards the letter edge.
 - **Search** works on part of a name, initials (`gm` finds Google Maps) and original names of renamed apps.
 - **Hold an app** for its shortcuts, or to favourite, rename, hide or uninstall it.
 - **Hold and drag** a favourite to move it.
@@ -31,5 +32,5 @@ none.
 - `core`: sorting, search, letter-edge maths and favourites order. Plain Kotlin, no Android.
 - `app`: the launcher itself, in Jetpack Compose.
 
-The bundled typeface is [Onest](https://github.com/googlefonts/onest), under the SIL Open Font License
-(`licenses/Onest-OFL.txt`).
+The bundled typefaces are [Onest](https://github.com/googlefonts/onest) and, for the clock,
+[Big Shoulders](https://github.com/xotypeco/big_shoulders). Both are under the SIL Open Font License (see `licenses`).

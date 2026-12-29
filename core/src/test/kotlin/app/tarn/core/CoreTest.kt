@@ -98,6 +98,29 @@ class ContrastTest {
     }
 }
 
+class PictureTest {
+    @Test fun `blur smooths an edge and keeps flat areas as they were`() {
+        val width = 40
+        val pixels = IntArray(width * 4) { if (it % width < 20) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
+        boxBlur(pixels, width, 4, 3)
+        val row = List(width) { pixels[width + it] and 0xFF }
+        assertEquals(row.sorted(), row)
+        assertEquals(0, row.first())
+        assertEquals(255, row.last())
+        assertTrue(row[19] in 90..165)
+        assertTrue(pixels.all { it ushr 24 == 0xFF })
+    }
+
+    @Test fun `range looks only at the part of the picture on that side of the screen`() {
+        // Black, grey, white and grey columns; the picture is twice as wide as the screen, so the middle two show.
+        val columns = floatArrayOf(0f, 0.25f, 1f, 0.5f)
+        val grid = GreyGrid(FloatArray(16) { columns[it % 4] }, 4, aspect = 1f)
+        assertEquals(0.25f to 0.25f, grid.range(0.5f, 0f, 0.4f, skip = 0f))
+        assertEquals(1f to 1f, grid.range(0.5f, 0.6f, 0.9f, skip = 0f))
+        assertEquals(0f to 1f, grid.range(1f, skip = 0f))
+    }
+}
+
 class FavouritesTest {
     @Test fun `toggle adds then removes`() {
         assertEquals(listOf("a", "b"), listOf("a").toggled("b"))

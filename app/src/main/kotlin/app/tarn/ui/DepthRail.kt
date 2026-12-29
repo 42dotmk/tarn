@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -53,6 +55,8 @@ fun DepthRail(
     onRelease: () -> Unit,
     onOpenAll: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Drawn around the letters where a picture shows behind them. */
+    halo: Color? = null,
 ) {
     if (sections.isEmpty()) return
     val colors = MaterialTheme.colorScheme
@@ -127,7 +131,8 @@ fun DepthRail(
                 text,
                 color = if (i == selected) colors.primary else colors.onSurfaceVariant,
                 topLeft = Offset(x(33.dp.toPx()) - text.size.width / 2f, y - text.size.height / 2f),
-                alpha = 0.85f + 0.15f * near,
+                alpha = if (halo != null) 1f else 0.85f + 0.15f * near,
+                shadow = halo?.let { Shadow(it, blurRadius = 4.dp.toPx()) },
             )
         }
 

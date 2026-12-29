@@ -1,9 +1,6 @@
 package app.tarn.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -22,17 +19,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import app.tarn.LauncherState
 import app.tarn.Screen
 import app.tarn.core.AppEntry
-import app.tarn.core.scrimFor
 import app.tarn.data.Backdrop
-import app.tarn.data.Background
 import app.tarn.data.Conversation
 import app.tarn.data.Settings
 import app.tarn.data.WidgetOffer
@@ -90,7 +81,7 @@ fun LauncherRoot(
     }
 
     CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
-        Backdrop(state.settings, backdrop, home = screen == Screen.HOME && letter == null)
+        BackdropLayer(state.settings, backdrop, home = screen == Screen.HOME && letter == null)
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding()) {
             when (screen) {
                 Screen.HOME, Screen.APPS -> {
@@ -119,13 +110,14 @@ fun LauncherRoot(
                         },
                         onRelease = { letter = null },
                         onOpenAll = { onScreen(Screen.APPS) },
+                        halo = colors.background.takeIf { backdrop != null },
                         modifier = Modifier
                             .align(if (state.settings.railOnLeft) AbsoluteAlignment.TopLeft else AbsoluteAlignment.TopRight)
                             .offset(y = railTop)
                             .height(railHeight),
                     )
                 }
-                Screen.SEARCH -> SearchPane(state, host::open, openMenu, openReply, host::searchWeb, { onScreen(Screen.HOME) })
+                Screen.SEARCH -> SearchPane(state, host::open, openMenu, openReply, host::searchWeb, { onScreen(Screen.HOME) }, covered = menuFor != null || replyFor != null)
                 Screen.SETTINGS -> SettingsPane(
                     state, isDefaultHome, previewsAllowed, host::change, host::makeDefaultHome, host::openPreviewAccess, host::choosePicture,
                     onFavourites = { onScreen(Screen.FAVOURITES) },
@@ -152,42 +144,5 @@ fun LauncherRoot(
                 onDismiss = { replyFor = null },
             )
         }
-    }
-}
-
-private val InGrey = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-
-private val Color.grey: Float get() = 0.2126f * red + 0.7152f * green + 0.0722f * blue
-
-/** What lies behind every screen: the theme's shade, or a picture or wallpaper dimmed by it. */
-@Composable
-private fun Backdrop(settings: Settings, backdrop: Backdrop?, home: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    val picture = backdrop.takeIf { settings.background == Background.PICTURE }
-    val covered = picture == null && settings.background != Background.WALLPAPER
-    // Apps can't read the phone's wallpaper, so assume it may hold both black and white.
-    val needed = scrimFor(
-        ground = colors.background.grey,
-        text = colors.onSurfaceVariant.grey,
-        darkest = picture?.darkest ?: 0f,
-        brightest = picture?.brightest ?: 1f,
-        least = 0.2f,
-    )
-    val scrim = when {
-        covered -> 1f
-        home -> needed
-        else -> maxOf(needed, 0.88f)
-    }
-    Box(Modifier.fillMaxSize()) {
-        if (picture != null) {
-            Image(
-                picture.image,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                colorFilter = if (settings.pictureInGrey) InGrey else null,
-            )
-        }
-        Box(Modifier.fillMaxSize().background(colors.background.copy(alpha = scrim)))
     }
 }

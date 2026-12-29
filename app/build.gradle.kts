@@ -11,8 +11,8 @@ android {
         applicationId = "app.tarn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.3.0"
+        versionCode = 9
+        versionName = "0.4.0"
     }
 
     // Play Protect blocks downloaded APKs that declare a notification listener, so the

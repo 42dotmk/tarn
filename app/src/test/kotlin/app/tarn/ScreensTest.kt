@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -58,6 +59,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import app.tarn.core.AppEntry
 import app.tarn.core.reorderedAs
 import app.tarn.data.AppIcon
@@ -211,6 +215,7 @@ class ScreensTest {
     )
 
     private fun show() = compose.setContent {
+        root = LocalView.current
         CompositionLocalProvider(LocalIcons provides icons, LocalWidgets provides widgets) {
             LauncherRoot(
                 launcherState(apps, settings, previews, Locale.ENGLISH), screen,
@@ -249,9 +254,52 @@ class ScreensTest {
         canvas.drawCircle(850f, 2100f, 1000f, paint)
     }
 
+    /** Misty ridges and trees: fine, hard detail over a pale sky. */
+    private fun forest() = Bitmap.createBitmap(1080, 2340, Bitmap.Config.ARGB_8888).also {
+        val canvas = Canvas(it)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = LinearGradient(0f, 0f, 0f, 2340f, Color.rgb(150, 180, 192), Color.rgb(205, 190, 200), Shader.TileMode.CLAMP)
+        canvas.drawPaint(paint)
+        paint.shader = null
+        val random = java.util.Random(4)
+        for (ridge in 0..4) {
+            val shade = 135 - ridge * 24
+            paint.color = Color.rgb(shade - 6, shade + 4, shade + 10)
+            for (tree in 0..45) {
+                val x = random.nextFloat() * 1080
+                val top = 800f + ridge * 300 + random.nextFloat() * 140
+                val half = 26f + ridge * 9
+                canvas.drawPath(android.graphics.Path().apply {
+                    moveTo(x, top); lineTo(x + half, top + 260); lineTo(x - half, top + 260); close()
+                }, paint)
+            }
+            canvas.drawRect(0f, 1040f + ridge * 300, 1080f, 1120f + ridge * 300, paint)
+        }
+    }
+
+    @Test fun `frosted picture`() {
+        backdrop = BackgroundStore.backdropOf(forest())
+        settings = settings.copy(background = Background.PICTURE, picture = "x.jpg", brightness = Brightness.LIGHT)
+        show()
+        shot("frost-light")
+        settings = settings.copy(brightness = Brightness.DARK)
+        compose.waitForIdle()
+        shot("frost-dark")
+        settings = settings.copy(pictureInGrey = true, railOnLeft = true)
+        compose.waitForIdle()
+        shot("frost-grey-left")
+        screen = Screen.APPS
+        compose.waitForIdle()
+        shot("frost-apps")
+        screen = Screen.SETTINGS
+        compose.waitForIdle()
+        compose.onNodeWithText("Frosted glass").performScrollTo().performClick()
+        assertEquals(false, settings.frosted)
+    }
+
     @Test fun `picture backgrounds`() {
         backdrop = BackgroundStore.backdropOf(landscape())
-        settings = settings.copy(background = Background.PICTURE, picture = "x.jpg")
+        settings = settings.copy(background = Background.PICTURE, picture = "x.jpg", frosted = false)
         show()
         shot("picture-colour")
         settings = settings.copy(pictureInGrey = true)
@@ -294,12 +342,12 @@ class ScreensTest {
     @Test fun `clock scrolls away with a long list of favourites`() {
         settings = settings.copy(favourites = apps.take(14).map { it.key })
         show()
-        compose.onNodeWithText("17:42").assertIsDisplayed()
+        compose.onNodeWithContentDescription("17:42").assertIsDisplayed()
         shot("home-long-top")
         compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.3f) }
         compose.waitForIdle()
         shot("home-long-scrolled")
-        compose.onNodeWithText("17:42").assertIsNotDisplayed()
+        compose.onNodeWithContentDescription("17:42").assertIsNotDisplayed()
         assertEquals(Screen.HOME, screen)
     }
 
@@ -336,6 +384,40 @@ class ScreensTest {
         shot("search")
         compose.onNode(hasSetTextAction()).performImeAction()
         assertEquals(listOf("Calculator"), opened)
+    }
+
+    private lateinit var root: View
+
+    private fun keyboard(shown: Boolean) {
+        compose.runOnIdle {
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, if (shown) 900 else 0))
+                .setVisible(WindowInsetsCompat.Type.ime(), shown)
+                .build()
+            ViewCompat.dispatchApplyWindowInsets(root, insets)
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun `search closes together with the keyboard`() {
+        screen = Screen.SEARCH
+        show()
+        assertEquals(Screen.SEARCH, screen)
+        keyboard(shown = true)
+        assertEquals(Screen.SEARCH, screen)
+        keyboard(shown = false)
+        assertEquals(Screen.HOME, screen)
+    }
+
+    @Test fun `opening an app's menu from search does not close the search`() {
+        screen = Screen.SEARCH
+        show()
+        keyboard(shown = true)
+        compose.onNode(hasSetTextAction()).performTextInput("camera")
+        compose.onNodeWithText("Camera").performTouchInput { longClick() }
+        keyboard(shown = false)
+        compose.onNodeWithText("App info").assertIsDisplayed()
+        assertEquals(Screen.SEARCH, screen)
     }
 
     @Test fun `holding an app offers its actions`() {
@@ -397,7 +479,7 @@ class ScreensTest {
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         assertEquals("Bank", favouriteNames().last())
-        compose.onNodeWithText("17:42").assertIsNotDisplayed()
+        compose.onNodeWithContentDescription("17:42").assertIsNotDisplayed()
     }
 
     @Test fun `a reply goes only to the chosen person and only when sent`() {
@@ -518,7 +600,7 @@ class LauncherActivityTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Monochrome").assertIsDisplayed()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithText("Search apps").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Search apps").assertIsDisplayed()
     }
 }
 
@@ -626,12 +708,12 @@ class SettingsStoreTest {
             toggleHidden("b")
             rename("c", " Camera roll ")
             update { it.copy(widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false) }
-            update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true) }
+            update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, frosted = false) }
             update { it.copy(palette = Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true) }
         }
         val restored = SettingsStore(context).settings.value
         assertEquals(
-            Settings(Palette.LAKE, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false),
+            Settings(Palette.LAKE, frosted = false, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false),
             restored,
         )
     }
@@ -656,7 +738,8 @@ class BackgroundStoreTest {
         assertEquals(null, store.load(first))
         val loaded = checkNotNull(store.load(second))
         assertTrue(loaded.image.width in 2400..3000 && loaded.image.width == loaded.image.height * 2)
-        assertEquals(1f, loaded.brightest, 0.01f)
+        assertEquals(1f, loaded.greys.range(0.5f).first, 0.01f)
+        assertTrue(loaded.frosted.width == 160)
     }
 
     @Test fun `a file that is not a picture is refused`() = runBlocking {

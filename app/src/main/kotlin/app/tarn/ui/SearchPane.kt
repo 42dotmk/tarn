@@ -2,8 +2,11 @@ package app.tarn.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -48,6 +53,8 @@ fun SearchPane(
     onWeb: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Whether something open on top of the search, such as an app's menu, is why the keyboard went away. */
+    covered: Boolean = false,
     initialQuery: String = "",
 ) {
     val colors = MaterialTheme.colorScheme
@@ -56,6 +63,7 @@ fun SearchPane(
     val results = remember(query, state.apps) { searchApps(state.apps, query) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    CloseWithKeyboard(covered, onClose)
 
     Column(modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
@@ -94,5 +102,22 @@ fun SearchPane(
                 unfocusedIndicatorColor = Color.Transparent,
             ),
         )
+    }
+}
+
+/**
+ * Android spends the first Back on hiding the keyboard, without telling the app. Leaving search as
+ * soon as the keyboard goes makes that one Back enough.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CloseWithKeyboard(covered: Boolean, onClose: () -> Unit) {
+    // The target changes when the keyboard starts to leave, not once it has slid away.
+    val open = WindowInsets.imeAnimationTarget.getBottom(LocalDensity.current) > 0
+    val focused = LocalWindowInfo.current.isWindowFocused
+    var wasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(open) {
+        if (wasOpen && !open && focused && !covered) onClose()
+        wasOpen = open
     }
 }

@@ -178,6 +178,9 @@ fun SettingsPane(
             if (choice == Background.PICTURE && s.picture == null) onChoosePicture() else onChange { it.copy(background = choice) }
         }
         if (s.background == Background.PICTURE) {
+            SwitchRow(stringResource(R.string.frosted), stringResource(R.string.frosted_body), s.frosted) { on ->
+                onChange { it.copy(frosted = on) }
+            }
             SwitchRow(stringResource(R.string.picture_grey), stringResource(R.string.picture_grey_body), s.pictureInGrey) { on ->
                 onChange { it.copy(pictureInGrey = on) }
             }

@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.text.format.DateFormat
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -17,12 +16,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -44,6 +40,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.tarn.LauncherState
 import app.tarn.R
@@ -175,24 +173,13 @@ fun HomePane(
             }
         }
 
+        // Next to the letter edge, on the side the thumb is.
         Row(
-            Modifier.fillMaxWidth().padding(start = 28.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp),
+            horizontalArrangement = if (settings.railOnLeft) Arrangement.Absolute.Left else Arrangement.Absolute.Right,
         ) {
-            Row(
-                Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .clip(CircleShape)
-                    .background(colors.surfaceContainer)
-                    .clickable(onClick = onSearch)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(painterResource(R.drawable.ic_search), null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
-                Text(stringResource(R.string.search_apps), style = type.labelLarge, color = colors.onSurfaceVariant, maxLines = 1)
+            IconButton(onSearch) {
+                Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search_apps), tint = colors.onSurfaceVariant)
             }
             IconButton(onSettings) {
                 Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), tint = colors.onSurfaceVariant)
@@ -206,17 +193,20 @@ private fun ClockHeader(clock: ClockFace, onClock: () -> Unit, onDate: () -> Uni
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     Column(Modifier.padding(start = 24.dp, top = 36.dp, bottom = 24.dp)) {
-        Text(
-            clock.time,
-            style = type.displayLarge,
-            color = colors.onBackground,
-            maxLines = 1,
-            modifier = Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClock),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(start = 5.dp)) {
-            Text(clock.date, style = type.titleMedium, color = colors.onBackground, modifier = Modifier.clickable(onClick = onDate))
+        // A gap stands in for the colon; screen readers still get the time as it is normally written.
+        Row(
+            Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClock)
+                .clearAndSetSemantics { contentDescription = clock.time },
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            clock.time.split(':', '.').forEach { part ->
+                Text(part, style = type.displayLarge, color = colors.onBackground, maxLines = 1)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(start = 4.dp)) {
+            Text(clock.date, style = type.labelLarge, color = colors.onBackground, modifier = Modifier.clickable(onClick = onDate))
             clock.alarm?.let {
-                Text(stringResource(R.string.next_alarm, it), style = type.titleMedium, color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.next_alarm, it), style = type.labelLarge, color = colors.onSurfaceVariant)
             }
         }
     }

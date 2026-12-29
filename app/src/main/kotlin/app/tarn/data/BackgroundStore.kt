@@ -13,14 +13,17 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.scale
+import app.tarn.core.GreyGrid
+import app.tarn.core.boxBlur
 import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A background picture and the brightness of its darkest and brightest areas, from 0 to 1. */
-data class Backdrop(val image: ImageBitmap, val darkest: Float, val brightest: Float)
+/** A background picture, the same picture frosted, and how bright each is where. */
+class Backdrop(val image: ImageBitmap, val frosted: ImageBitmap, val greys: GreyGrid, val frostedGreys: GreyGrid)
 
 /** Keeps Tarn's own copy of the chosen picture, so it survives the original being moved or deleted. */
 class BackgroundStore(private val context: Context) {
@@ -85,15 +88,34 @@ class BackgroundStore(private val context: Context) {
     companion object {
         private const val MAX_SIDE = 2400
 
+        /** Blurred this small, the picture also needs little memory. It is smooth enough to be stretched back up. */
+        private const val FROSTED_SIDE = 160
+        private const val FROSTED_RADIUS = 5
+        private const val GRID = 48
+
         fun backdropOf(bitmap: Bitmap): Backdrop {
-            val sample = Bitmap.createScaledBitmap(bitmap, 48, 48, true)
-            val pixels = IntArray(48 * 48).also { sample.getPixels(it, 0, 48, 0, 0, 48, 48) }
-            val greys = pixels.map { p ->
+            val frosted = frost(bitmap)
+            return Backdrop(bitmap.asImageBitmap(), frosted.asImageBitmap(), greysOf(bitmap), greysOf(frosted))
+        }
+
+        private fun frost(bitmap: Bitmap): Bitmap {
+            val scale = minOf(1f, FROSTED_SIDE / max(bitmap.width, bitmap.height).toFloat())
+            val width = (bitmap.width * scale).roundToInt().coerceAtLeast(1)
+            val height = (bitmap.height * scale).roundToInt().coerceAtLeast(1)
+            val pixels = IntArray(width * height)
+            bitmap.scale(width, height).getPixels(pixels, 0, width, 0, 0, width, height)
+            boxBlur(pixels, width, height, FROSTED_RADIUS)
+            return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        }
+
+        private fun greysOf(bitmap: Bitmap): GreyGrid {
+            val pixels = IntArray(GRID * GRID)
+            bitmap.scale(GRID, GRID).getPixels(pixels, 0, GRID, 0, 0, GRID, GRID)
+            val greys = FloatArray(pixels.size) { i ->
+                val p = pixels[i]
                 (0.2126f * (p shr 16 and 0xFF) + 0.7152f * (p shr 8 and 0xFF) + 0.0722f * (p and 0xFF)) / 255f
-            }.sorted()
-            // The outermost 1% are specks too small to sit behind a word.
-            val skip = greys.size / 100
-            return Backdrop(bitmap.asImageBitmap(), greys[skip], greys[greys.lastIndex - skip])
+            }
+            return GreyGrid(greys, GRID, bitmap.width / bitmap.height.toFloat())
         }
     }
 }
