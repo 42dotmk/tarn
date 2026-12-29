@@ -16,6 +16,11 @@ every other app is one slide along the letter edge away. The letters show while 
   allow it, such as most messengers, can be answered from there.
 - **Private.** The app has no internet permission.
 
+## Download
+
+Get the latest APK from [Releases](https://github.com/42dotmk/tarn/releases/latest), open it on an Android 8.0
+or newer phone and allow the install. Newer versions install over older ones and keep your settings.
+
 ## Build
 
 Needs JDK 17 or newer and the Android SDK (platform 37.1).
@@ -26,6 +31,11 @@ Needs JDK 17 or newer and the Android SDK (platform 37.1).
 
 Play Protect blocks downloaded APKs that declare a notification listener, so the `standard` build has
 none.
+
+## Release
+
+Raise `versionCode` and `versionName` in `app/build.gradle.kts` and push to `main`. Once the tests pass, GitHub
+Actions builds the `standard` APK and publishes it. The signing key is in the `TARN_KEYSTORE` secret (base64).
 
 ## Layout
 
