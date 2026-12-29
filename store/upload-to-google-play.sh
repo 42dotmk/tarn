@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Puts an app bundle on Google Play's internal testing track, and on no other.
 # Usage: TOKEN=<access token> VERSION=<name> upload-to-google-play.sh <bundle.aab>
+#    or: TOKEN=<access token> upload-to-google-play.sh --check, which changes nothing
 set -euo pipefail
 
 bundle=$1
@@ -30,6 +31,12 @@ release() {
 }
 
 edit=$(call POST "$api/edits" -H 'Content-Type: application/json' -d '{}' | jq -er .id)
+if [ "$bundle" = --check ]; then
+  call GET "$api/edits/$edit/tracks/internal" | jq -c '.releases // []'
+  call DELETE "$api/edits/$edit" > /dev/null
+  echo "::notice::Google Play lets this account in."
+  exit
+fi
 code=$(call POST "$host/upload/androidpublisher/v3/applications/$app/edits/$edit/bundles?uploadType=media" \
   -H 'Content-Type: application/octet-stream' --data-binary "@$bundle" | jq -er .versionCode)
 
