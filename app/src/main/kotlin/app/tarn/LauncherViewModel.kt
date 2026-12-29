@@ -4,7 +4,11 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.tarn.core.CalendarEvent
+import app.tarn.core.Focus
 import app.tarn.core.Framing
+import app.tarn.core.Person
+import app.tarn.core.nextEvent
 import app.tarn.core.AppEntry
 import app.tarn.core.Section
 import app.tarn.core.buildSections
@@ -17,6 +21,9 @@ import app.tarn.data.OpenApp
 import app.tarn.data.asOpen
 import app.tarn.data.Preview
 import app.tarn.data.Settings
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,21 +38,33 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Screen { HOME, APPS, SEARCH, SETTINGS, FAVOURITES, WIDGETS, COLOUR }
+private fun localTime(millis: Long) = LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault())
+
+enum class Screen { HOME, APPS, SEARCH, SETTINGS, FAVOURITES, WIDGETS, COLOUR, FOCUS, FOCUS_APPS }
 
 data class LauncherState(
     val loaded: Boolean = false,
     val settings: Settings = Settings(),
     /** Every app, hidden ones included. */
     val apps: List<AppEntry> = emptyList(),
+    /** What the letters and the home screen show. While a [focus] is on, only its apps. */
     val sections: List<Section> = emptyList(),
     val favourites: List<AppEntry> = emptyList(),
+    /** The same without regard to a focus, for the settings. */
+    val allSections: List<Section> = sections,
+    val allFavourites: List<AppEntry> = favourites,
+    val focus: Focus? = null,
+    val nextEvent: CalendarEvent? = null,
+    val people: List<Person> = emptyList(),
     val hidden: List<AppEntry> = emptyList(),
     val previews: Map<String, Preview> = emptyMap(),
     /** The open apps, as far as Tarn can tell. */
     val open: List<AppEntry> = emptyList(),
     val helper: Helper = Helper.UNSUPPORTED,
 ) {
+    /** What the search looks through. */
+    val searchable: List<AppEntry> get() = if (focus == null) apps else apps.filter { it.key in focus.apps }
+
     fun isOpen(app: AppEntry) = open.any { it.key == app.key }
 
     fun previewOf(app: AppEntry): Preview? =
@@ -59,16 +78,22 @@ fun launcherState(
     locale: Locale = Locale.getDefault(),
     open: Set<OpenApp> = emptySet(),
     helper: Helper = Helper.UNSUPPORTED,
+    focus: Focus? = null,
 ): LauncherState {
     val apps = loadedApps.orEmpty().map { it.copy(customLabel = settings.customLabels[it.key]) }
     val byKey = apps.associateBy { it.key }
     val (hidden, visible) = apps.partition { it.key in settings.hidden }
+    val allSections = buildSections(visible, locale)
+    val allFavourites = settings.favourites.mapNotNull { byKey[it] }
     return LauncherState(
         loaded = loadedApps != null,
         settings = settings,
         apps = apps,
-        sections = buildSections(visible, locale),
-        favourites = settings.favourites.mapNotNull { byKey[it] },
+        sections = if (focus == null) allSections else buildSections(visible.filter { it.key in focus.apps }, locale),
+        favourites = if (focus == null) allFavourites else focus.apps.mapNotNull { byKey[it] },
+        allSections = allSections,
+        allFavourites = allFavourites,
+        focus = focus,
         hidden = hidden.sortedBy { it.label.lowercase(locale) },
         previews = previews,
         open = if (settings.openApps) apps.filter { it.asOpen in open } else emptyList(),
@@ -80,9 +105,17 @@ fun launcherState(
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val tarn = app as TarnApp
 
+    private val settingsNow = combine(tarn.settings.settings, tarn.minutes.now) { settings, now -> settings to settings.focusAt(localTime(now)) }
+        .distinctUntilChanged()
+
+    private val withApps =
+        combine(tarn.apps.apps, settingsNow, NotificationListener.previews, tarn.openApps.open, tarn.openApps.helper) { apps, (settings, focus), previews, open, helper ->
+            launcherState(apps, settings, previews, open = open, helper = helper, focus = focus)
+        }
+
     val state: StateFlow<LauncherState> =
-        combine(tarn.apps.apps, tarn.settings.settings, NotificationListener.previews, tarn.openApps.open, tarn.openApps.helper) { apps, settings, previews, open, helper ->
-            launcherState(apps, settings, previews, open = open, helper = helper)
+        combine(withApps, tarn.agenda.events, tarn.people.people, tarn.minutes.now) { state, events, people, now ->
+            state.copy(nextEvent = nextEvent(events, now), people = people)
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Eagerly, LauncherState(settings = tarn.settings.settings.value))
@@ -99,6 +132,43 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             .mapLatest { (picture, blur) -> picture?.let { BackgroundStore.backdropOf(it, blur) } }
             .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    init {
+        // Every minute, because a focus can begin or end and the calendar can change.
+        viewModelScope.launch {
+            combine(tarn.minutes.now, tarn.settings.settings.map { it.nextEvent }.distinctUntilChanged()) { _, wanted -> wanted }
+                .collect { tarn.agenda.refresh(it) }
+        }
+        viewModelScope.launch { settingsNow.map { it.second }.distinctUntilChanged().collect { tarn.phoneGrey.refresh() } }
+        viewModelScope.launch {
+            combine(screen, tarn.settings.settings.map { it.people }.distinctUntilChanged()) { screen, wanted -> (screen == Screen.SEARCH) to wanted }
+                .distinctUntilChanged()
+                .collect { (searching, wanted) -> if (searching || !wanted) tarn.people.refresh(wanted) }
+        }
+    }
+
+    /** Looks again at whatever may have changed while another app was in front. */
+    fun refresh() {
+        tarn.minutes.refresh()
+        refreshOpenApps()
+        if (tarn.settings.settings.value.doubleTap && tarn.openApps.helper.value == Helper.READY) viewModelScope.launch { tarn.openApps.wake() }
+    }
+
+    fun turnScreenOff(onFailure: () -> Unit) {
+        viewModelScope.launch { if (!tarn.openApps.turnScreenOff()) onFailure() }
+    }
+
+    fun saveBackup(to: Uri, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch { onResult(tarn.backup.save(to)) }
+    }
+
+    fun restoreBackup(from: Uri, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val restored = tarn.backup.restore(from)
+            tarn.phoneGrey.refresh()
+            onResult(restored)
+        }
+    }
 
     /** Makes the picture at [source] the background. */
     fun usePicture(source: Uri, onFailure: () -> Unit) {

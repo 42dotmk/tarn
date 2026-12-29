@@ -7,6 +7,8 @@ import android.provider.Settings.Secure
 import android.util.Log
 import androidx.core.content.edit
 import app.tarn.BuildConfig
+import app.tarn.core.FocusId
+import java.time.LocalDateTime
 
 /**
  * Shows the whole phone in greys through Android's own colour correction. Writing that setting takes a
@@ -26,28 +28,51 @@ class PhoneGrey(private val context: Context, private val settings: SettingsStor
         get() = prefs.getBoolean(SHOWING, false)
         set(value) = prefs.edit { putBoolean(SHOWING, value) }
 
+    /** An app that stays in colour was opened from Tarn and may still be in front. */
+    private var leftInColour = false
+
+    /** The focus whose greys were switched off in Android's own settings. */
+    private var declined: FocusId? = null
+
+    private fun wanted(): Boolean {
+        val focus = focus()
+        return settings.settings.value.greyPhone || (focus?.grey == true && focus.id != declined)
+    }
+
+    private fun focus() = settings.settings.value.focusAt(LocalDateTime.now())
+
     fun turn(on: Boolean) {
         if (on && !allowed) return
         settings.update { it.copy(greyPhone = on) }
-        if (on) toGrey() else toColour()
+        refresh()
+    }
+
+    /** Call when a focus may have begun or ended, also while another app shows. */
+    fun refresh() {
+        if (declined != null && focus()?.id != declined) declined = null
+        if (!allowed || leftInColour) return
+        if (wanted()) toGrey() else toColour()
     }
 
     /** Call when Tarn comes to the front. */
     fun onHome() {
-        if (!settings.settings.value.greyPhone || !allowed) return
+        leftInColour = false
+        if (!allowed) return
         // Someone switched it off, or to another correction, in Android's own settings. Leave it that way.
         if (showing && !isGrey()) {
             showing = false
             settings.update { it.copy(greyPhone = false) }
+            declined = focus()?.id
         } else {
-            toGrey()
+            refresh()
         }
     }
 
     /** Call when Tarn opens the app with this [key]. */
     fun onOpen(key: String) {
-        val now = settings.settings.value
-        if (now.greyPhone && key in now.inColour) toColour()
+        if (!wanted() || key !in settings.settings.value.inColour) return
+        leftInColour = true
+        toColour()
     }
 
     private fun isGrey() = Secure.getInt(resolver, ENABLED, 0) == 1 && Secure.getInt(resolver, MODE, UNSET) == GREY

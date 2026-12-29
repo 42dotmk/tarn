@@ -19,6 +19,11 @@ class TaskHelper : ITasks.Stub() {
         run("pm", "grant", BuildConfig.APPLICATION_ID, "android.permission.WRITE_SECURE_SETTINGS")
     }
 
+    /** Presses the sleep key, which only ever turns the screen off. Fingerprint and face still unlock it. */
+    override fun turnScreenOff() {
+        run("input", "keyevent", "KEYCODE_SLEEP")
+    }
+
     override fun destroy() = exitProcess(0)
 
     private fun run(vararg command: String): String {

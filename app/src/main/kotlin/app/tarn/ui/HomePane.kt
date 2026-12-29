@@ -37,6 +37,7 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -45,10 +46,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tarn.LauncherState
 import app.tarn.R
 import app.tarn.core.AppEntry
+import app.tarn.core.CalendarEvent
+import app.tarn.core.Focus
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -82,16 +89,21 @@ fun rememberClock(): ClockFace {
 private fun readClock(context: Context): ClockFace {
     val locale = Locale.getDefault()
     fun format(skeleton: String, at: Date) = DateFormat.format(DateFormat.getBestDateTimePattern(locale, skeleton), at).toString()
-    val timeSkeleton = if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
     val now = Date()
     val alarm = context.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
         ?.takeIf { it - now.time < 24 * 60 * 60 * 1000L }
     return ClockFace(
         // The AM/PM mark is left off the large clock; the alarm below keeps it.
-        time = format(timeSkeleton, now).filter { it.isDigit() || it == ':' || it == '.' },
+        time = formatTime(context, now).filter { it.isDigit() || it == ':' || it == '.' },
         date = format("EEEEdMMMM", now),
-        alarm = alarm?.let { format(timeSkeleton, Date(it)) },
+        alarm = alarm?.let { formatTime(context, Date(it)) },
     )
+}
+
+/** A time of day the way the user's locale and 12/24-hour choice write it. */
+internal fun formatTime(context: Context, at: Date): String {
+    val skeleton = if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
+    return DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton), at).toString()
 }
 
 private val IconBarHeight = 72.dp
@@ -122,18 +134,25 @@ fun HomePane(
     var home by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var closing by remember { mutableStateOf(false) }
     if (closing) CloseAllDialog(state, host) { closing = false }
+    var ending by remember { mutableStateOf(false) }
+    if (ending) state.focus?.let { focus -> EndFocusDialog(focus, host::endFocus) { ending = false } }
     var widgetArea by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Box(
         modifier
             .bleeding(bleed)
             .onGloballyPositioned { home = it }
             .fillMaxSize()
-            .pointerInput(Unit) { 
-                detectTapGestures(onLongPress = { at ->
-                    // Widgets handle being held themselves, but as Android views they can't say so here.
+            .pointerInput(settings.doubleTap) {
+                // Widgets handle touches themselves, but as Android views they can't say so here.
+                fun onWidget(at: Offset): Boolean {
                     val area = home?.let { h -> widgetArea?.takeIf { it.isAttached }?.let { h.localBoundingBoxOf(it) } }
-                    if (area == null || at !in area) onSettings()
-                })
+                    return area != null && at in area
+                }
+                val sleep = { at: Offset -> if (!onWidget(at)) host.turnScreenOff() }
+                detectTapGestures(
+                    onDoubleTap = sleep.takeIf { settings.doubleTap },
+                    onLongPress = { at -> if (!onWidget(at)) onSettings() },
+                )
             }
             .pointerInput(Unit) {
                 var travelled = 0f
@@ -160,7 +179,7 @@ fun HomePane(
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column {
-                    ClockHeader(clock, onClock, onDate)
+                    ClockHeader(clock, onClock, onDate, state.nextEvent, host::openEvent, state.focus) { ending = true }
                     if (settings.widgets.isNotEmpty()) {
                         WidgetStack(
                             settings, editingWidget, onEditWidget, host,
@@ -174,10 +193,10 @@ fun HomePane(
                         Modifier.padding(start = 28.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(stringResource(R.string.home_empty_title), style = type.headlineSmall, color = colors.onBackground)
-                        Text(stringResource(R.string.home_empty_body), style = type.bodyLarge, color = colors.onSurfaceVariant)
+                        Text(state.focus?.let { stringResource(R.string.focus_empty_title, stringResource(it.id.title)) } ?: stringResource(R.string.home_empty_title), style = type.headlineSmall, color = colors.onBackground)
+                        Text(stringResource(if (state.focus != null) R.string.focus_empty_body else R.string.home_empty_body), style = type.bodyLarge, color = colors.onSurfaceVariant)
                         Button(onChooseFavourites, Modifier.padding(top = 6.dp).keepsTouches()) {
-                            Text(stringResource(R.string.choose_favourites), style = type.labelLarge)
+                            Text(stringResource(if (state.focus != null) R.string.focus_choose else R.string.choose_favourites), style = type.labelLarge)
                         }
                     }
                 }
@@ -213,7 +232,15 @@ fun HomePane(
 }
 
 @Composable
-private fun ClockHeader(clock: ClockFace, onClock: () -> Unit, onDate: () -> Unit) {
+private fun ClockHeader(
+    clock: ClockFace,
+    onClock: () -> Unit,
+    onDate: () -> Unit,
+    event: CalendarEvent?,
+    onEvent: (CalendarEvent) -> Unit,
+    focus: Focus?,
+    onFocus: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     Column(Modifier.padding(start = 24.dp, top = 36.dp, bottom = 24.dp)) {
@@ -233,5 +260,33 @@ private fun ClockHeader(clock: ClockFace, onClock: () -> Unit, onDate: () -> Uni
                 Text(stringResource(R.string.next_alarm, it), style = type.labelLarge, color = colors.onSurfaceVariant)
             }
         }
+        if (event != null) {
+            Text(
+                eventLine(event),
+                style = type.labelLarge,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.keepsTouches().clickable { onEvent(event) }.padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
+            )
+        }
+        if (focus != null) {
+            Text(
+                stringResource(R.string.focus_is_on, stringResource(focus.id.title)),
+                style = type.labelLarge,
+                color = colors.onBackground,
+                modifier = Modifier.keepsTouches().clickable(onClick = onFocus).padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
+            )
+        }
     }
+}
+
+@Composable
+private fun eventLine(event: CalendarEvent): String {
+    val time = formatTime(LocalContext.current, Date(event.begin))
+    val title = event.title.ifEmpty { stringResource(R.string.event_untitled) }
+    // Only ever within a day from now, so a later date means tomorrow.
+    val day = Instant.ofEpochMilli(event.begin).atZone(ZoneId.systemDefault()).toLocalDate()
+    val today = !day.isAfter(LocalDate.now())
+    return stringResource(if (today) R.string.event_today else R.string.event_tomorrow, time, title)
 }

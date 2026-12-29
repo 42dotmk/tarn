@@ -87,7 +87,7 @@ fun AppSheetContent(app: AppEntry, settings: Settings, actions: AppActions, isOp
             stringResource(if (app.key in settings.hidden) R.string.action_unhide else R.string.action_hide),
             then { actions.toggleHidden(app) },
         )
-        if (settings.greyPhone) Action(
+        if (settings.greyPhone || settings.focuses.any { it.grey }) Action(
             stringResource(if (app.key in settings.inColour) R.string.action_in_grey else R.string.action_in_colour),
             then { actions.toggleInColour(app) },
         )

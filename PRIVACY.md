@@ -16,18 +16,27 @@ to CodeChem or anyone else.
   while TarnView is in the background. It asks you first, and Android asks again. TarnView keeps notifications in memory
   only while they are in your notifications, and never saves them. When you tap send, your reply goes to the app the
   message came from, and that app sends it.
+- **Your calendar, only if you switch on Next event.** TarnView reads the appointments of the coming day to show the next
+  one under the clock. It keeps them in memory only. Android asks you first.
+- **Your contacts, only if you switch on Contacts in search.** While you search, TarnView reads the names and phone numbers
+  in your contacts to find people by name. It keeps them in memory only. Android asks you first. Calling or messaging
+  someone opens your phone or messaging app with their number filled in; TarnView never calls or sends anything itself.
 - **A background picture you choose.** TarnView keeps its own copy, reduced to screen size.
 - **Your open apps, only if you switch this on.** TarnView then uses Shizuku, a separate app, to see which apps are open
-  and to close the ones you ask it to. The list isn't saved.
-- **Your phone's colour setting, only if you switch on Black and white phone.**
+  and to close the ones you ask it to. The list isn't saved. Turning off the screen with a double tap also goes through Shizuku.
+- **Your phone's colour setting, only if you switch on Black and white phone, or black and white for a focus.**
 
 ## What is stored, and where
 
-Your settings, favourites, hidden and renamed apps, widgets and background picture are stored on your phone.
+Your settings, favourites, focus apps and hours, hidden and renamed apps, widgets and background picture are stored on your phone.
 Android protects this storage from other apps.
 
 If backup is on in your phone's settings, Android may copy these settings and the picture to your own Google account, so
-you can restore them on a new phone. CodeChem has no access to that backup. Notifications are never part of it.
+you can restore them on a new phone. CodeChem has no access to that backup. Notifications, appointments and
+contacts are never part of it.
+
+You can also save a backup file yourself, with your settings and background picture. It goes only where you choose to put
+it, and anyone who can open the file can read which apps you use.
 
 ## Sharing
 
@@ -37,7 +46,7 @@ privacy policies of their own.
 ## Deleting your data
 
 Uninstalling TarnView, or clearing its storage in Android's settings, deletes what it stored on your phone. Backups
-are managed in your Google account. You can take back notification access at any time in Android's settings.
+are managed in your Google account. You can take back access to notifications, calendar and contacts at any time in Android's settings.
 
 ## Changes
 

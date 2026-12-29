@@ -11,6 +11,9 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.Manifest
 import android.content.ComponentName
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.MatrixCursor
 import android.provider.Settings.Secure
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -61,6 +64,9 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.longClick
@@ -79,15 +85,22 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
-import androidx.core.app.Person
+import androidx.core.app.Person as ChatPerson
 import androidx.core.app.RemoteInput
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import app.tarn.core.AppEntry
+import app.tarn.core.CalendarEvent
+import app.tarn.core.Focus
+import app.tarn.core.FocusId
+import app.tarn.core.FocusPause
 import app.tarn.core.Framing
-import app.tarn.core.reorderedAs
+import app.tarn.core.Person
+import app.tarn.data.Agenda
 import app.tarn.data.AppIcon
+import app.tarn.data.Backup
+import app.tarn.data.People
 import app.tarn.data.Backdrop
 import app.tarn.data.Background
 import app.tarn.data.BackgroundStore
@@ -112,6 +125,7 @@ import app.tarn.data.WidgetOffer
 import app.tarn.data.WidgetSlot
 import app.tarn.data.WidgetSource
 import app.tarn.data.WidgetView
+import app.tarn.ui.Access
 import app.tarn.ui.ClockFace
 import app.tarn.ui.IconSource
 import app.tarn.ui.LauncherHost
@@ -122,6 +136,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import java.time.Duration
+import java.time.LocalDateTime
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -164,6 +179,12 @@ class ScreensTest {
     private val asked = mutableListOf<String>()
     private val closed = mutableListOf<List<String>>()
     private var openNow by mutableStateOf(emptySet<OpenApp>())
+    private var event by mutableStateOf<CalendarEvent?>(null)
+    private var people by mutableStateOf(emptyList<Person>())
+    private var calendar by mutableStateOf(Access.MISSING)
+    private var contacts by mutableStateOf(Access.MISSING)
+    /** A Monday. */
+    private var now by mutableStateOf(LocalDateTime.of(2026, 12, 28, 10, 0))
     private var helper by mutableStateOf(Helper.READY)
 
     private val host = object : LauncherHost {
@@ -183,7 +204,7 @@ class ScreensTest {
         override fun choosePicture() { pickerOpened++ }
         override fun change(change: (Settings) -> Settings) { settings = change(settings) }
         override fun moveFavourite(app: AppEntry, step: Int) {}
-        override fun reorderFavourites(order: List<String>) = change { it.copy(favourites = it.favourites.reorderedAs(order)) }
+        override fun reorderFavourites(order: List<String>) = change { it.reordered(order, now) }
         override fun shortcuts(app: AppEntry) = emptyList<ShortcutInfo>()
         override fun openShortcut(app: AppEntry, shortcut: ShortcutInfo) {}
         override fun turnPhoneGrey(on: Boolean) = change { it.copy(greyPhone = on) }
@@ -198,6 +219,18 @@ class ScreensTest {
         override fun rename(app: AppEntry, label: String) {}
         override fun openInfo(app: AppEntry) {}
         override fun uninstall(app: AppEntry) {}
+        override fun showNextEvent(on: Boolean) { asked += "calendar $on" }
+        override fun findPeople(on: Boolean) { asked += "contacts $on" }
+        override fun openEvent(event: CalendarEvent) { opened += event.title }
+        override fun openPerson(person: Person) { opened += person.name }
+        override fun call(person: Person) { asked += "call ${person.number}" }
+        override fun message(person: Person) { asked += "message ${person.number}" }
+        override fun startFocus(id: FocusId) = change { it.focusStarted(id) }
+        override fun endFocus() = change { it.focusEnded(now) }
+        override fun useDoubleTap(on: Boolean) = change { it.copy(doubleTap = on) }
+        override fun turnScreenOff() { asked += "screen off" }
+        override fun saveBackup() { asked += "save" }
+        override fun restoreBackup() { asked += "restore" }
     }
 
     /** Two thirds of the sample apps ship a one-colour glyph; the rest only have artwork. */
@@ -277,8 +310,8 @@ class ScreensTest {
         wallpaper?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         CompositionLocalProvider(LocalIcons provides icons, LocalWidgets provides widgets, LocalWallpaperGlass provides glass) {
             LauncherRoot(
-                launcherState(apps, settings, previews, Locale.ENGLISH, openNow, helper), screen,
-                ClockFace("17:42", "Monday 28 December", "07:15"), backdrop, false, false, 0, host, greyAllowed,
+                launcherState(apps, settings, previews, Locale.ENGLISH, openNow, helper, settings.focusAt(now)).copy(nextEvent = event, people = people), screen,
+                ClockFace("17:42", "Monday 28 December", "07:15"), backdrop, false, false, 0, host, greyAllowed, calendar, contacts,
             ) { screen = it }
         }
     }
@@ -975,6 +1008,120 @@ class ScreensTest {
         assertEquals(listOf(WidgetSlot(9, 100)), settings.widgets)
     }
 
+    @Test fun `next event shows under the clock and opens`() {
+        val soon = System.currentTimeMillis() + 60_000
+        event = CalendarEvent(1, "Dentist", soon, soon + 60_000)
+        show()
+        shot("next-event")
+        compose.onNode(hasText("Dentist", substring = true)).performClick()
+        assertEquals(listOf("Dentist"), opened)
+        screen = Screen.SETTINGS
+        compose.waitForIdle()
+        compose.onNodeWithText("Next event").performScrollTo().assertIsOff().performClick()
+        assertEquals(listOf("calendar true"), asked)
+        // Restored from a backup, but not allowed on this phone.
+        settings = settings.copy(nextEvent = true, people = true)
+        compose.waitForIdle()
+        compose.onNodeWithText("Next event").assertIsOff()
+        calendar = Access.GRANTED
+        contacts = Access.NOT_IN_BUILD
+        compose.waitForIdle()
+        compose.onNodeWithText("Next event").assertIsOn()
+        compose.onNodeWithText("Contacts in search").assertDoesNotExist()
+    }
+
+    @Test fun `people in search can be called and messaged`() {
+        people = listOf(Person(1, "a", "Camille Borg", "+356 1"), Person(2, "b", "Marko", "+356 2"))
+        screen = Screen.SEARCH
+        show()
+        compose.onNode(hasSetTextAction()).performTextInput("cam")
+        shot("search-people")
+        compose.onNodeWithContentDescription("Call Camille Borg").performClick()
+        compose.onNodeWithContentDescription("Message Camille Borg").performClick()
+        assertEquals(listOf("call +356 1", "message +356 1"), asked)
+        compose.onNodeWithText("Camille Borg").performClick()
+        compose.onNode(hasSetTextAction()).performImeAction()
+        assertEquals(listOf("Camille Borg", "Camera"), opened)
+        compose.onNodeWithText("Marko").assertDoesNotExist()
+    }
+
+    @Test fun `a focus shows only its apps until it is ended`() {
+        settings = settings.withFocus(FocusId.WORK) { it.copy(apps = listOf("Email", "Calendar").map(::key), scheduled = true) }
+        show()
+        compose.onNodeWithText("Calendar").assertIsDisplayed()
+        compose.onNodeWithText("Camera").assertDoesNotExist()
+        shot("focus-home")
+        screen = Screen.SEARCH
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).performTextInput("ca")
+        compose.onNodeWithText("Camera").assertDoesNotExist()
+        screen = Screen.FAVOURITES
+        compose.waitForIdle()
+        compose.onNodeWithText("Camera").assertIsDisplayed()
+        screen = Screen.HOME
+        compose.waitForIdle()
+        compose.onNodeWithText("Work focus is on").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("End focus").performClick()
+        compose.onNodeWithText("Camera").assertIsDisplayed()
+        // The same scheduled time doesn't bring it back, the next one does.
+        now = now.withHour(16)
+        compose.onNodeWithText("Camera").assertIsDisplayed()
+        now = now.plusDays(1)
+        compose.onNodeWithText("Camera").assertDoesNotExist()
+    }
+
+    @Test fun `setting up a focus`() {
+        screen = Screen.SETTINGS
+        greyAllowed = true
+        show()
+        compose.onNodeWithText("Focus mode").performScrollTo().performClick()
+        assertEquals(Screen.FOCUS, screen)
+        compose.onNodeWithText("Apps for Night").performScrollTo().performClick()
+        compose.onNodeWithText("Books").performClick()
+        assertEquals(listOf(key("Books")), settings.focuses[1].apps)
+        screen = Screen.FOCUS
+        compose.waitForIdle()
+        compose.onNodeWithText("Start Work by itself").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Work, Friday").performScrollTo().performClick()
+        assertEquals((1..4).toSet(), settings.focuses[0].days)
+        shot("focus-settings")
+        compose.onNodeWithText("Work starts").performScrollTo().performClick()
+        compose.waitForIdle()
+        shot("focus-time")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(9 * 60, settings.focuses[0].from)
+        compose.onNodeWithText("Night focus").performScrollTo().performClick()
+        assertEquals(FocusId.NIGHT, settings.focusOn)
+        screen = Screen.HOME
+        compose.waitForIdle()
+        compose.onNodeWithText("Books").assertIsDisplayed()
+    }
+
+    @Test fun `double tap on an empty place turns the screen off`() {
+        show()
+        val empty = Offset(300f, 900f)
+        compose.onRoot().performTouchInput { doubleClick(empty) }
+        assertEquals(emptyList<String>(), asked)
+        settings = settings.copy(doubleTap = true)
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { doubleClick(empty) }
+        compose.waitForIdle()
+        assertEquals(listOf("screen off"), asked)
+        assertEquals(Screen.HOME, screen)
+    }
+
+    @Test fun `restoring a backup asks first`() {
+        screen = Screen.SETTINGS
+        show()
+        compose.onNodeWithText("Save a backup").performScrollTo().performClick()
+        compose.onNodeWithText("Restore a backup").performScrollTo().performClick()
+        assertEquals(listOf("save"), asked)
+        shot("backup")
+        compose.onNodeWithText("Pick a file").performClick()
+        assertEquals(listOf("save", "restore"), asked)
+    }
+
     @Test fun `other panes`() {
         screen = Screen.SETTINGS
         show()
@@ -1013,9 +1160,9 @@ class ConversationTest {
     private val send get() = PendingIntent.getBroadcast(context, 1, Intent("app.reply").setPackage("p.chat"), PendingIntent.FLAG_UPDATE_CURRENT or 0x02000000)
 
     private fun notification(withReply: Boolean): Notification {
-        val ana = Person.Builder().setName("Ana").build()
-        val style = NotificationCompat.MessagingStyle(Person.Builder().setName("Me").build())
-            .addMessage("Dinner?", 1, ana).addMessage("Sure", 2, null as Person?).addMessage("At six", 3, ana)
+        val ana = ChatPerson.Builder().setName("Ana").build()
+        val style = NotificationCompat.MessagingStyle(ChatPerson.Builder().setName("Me").build())
+            .addMessage("Dinner?", 1, ana).addMessage("Sure", 2, null as ChatPerson?).addMessage("At six", 3, ana)
         val builder = NotificationCompat.Builder(context, "c").setSmallIcon(android.R.drawable.ic_dialog_email).setStyle(style)
         builder.addAction(0, "Mark as read", send)
         if (withReply) builder.addAction(
@@ -1112,11 +1259,14 @@ class SettingsStoreTest {
             update { it.copy(widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false) }
             update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20) }
             update { it.copy(greyPhone = true, inColour = setOf("d"), openApps = true) }
+            update { it.copy(nextEvent = true, people = true, doubleTap = true, focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))) }
+            update { s -> s.withFocus(FocusId.WORK) { it.copy(apps = listOf("w"), scheduled = true, days = setOf(2, 4), from = 480, to = 990, grey = true) } }
             update { it.copy(palette = Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true) }
         }
         val restored = SettingsStore(context).settings.value
+        val work = Focus(FocusId.WORK, listOf("w"), true, setOf(2, 4), 480, 990, true)
         assertEquals(
-            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false, greyPhone = true, inColour = setOf("d"), openApps = true),
+            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false, greyPhone = true, inColour = setOf("d"), openApps = true, nextEvent = true, people = true, doubleTap = true, focuses = listOf(work, Focus.DEFAULTS[1]), focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))),
             restored,
         )
     }
@@ -1181,6 +1331,33 @@ class PhoneGreyTest {
         assertEquals(0, read(PhoneGrey.ENABLED))
     }
 
+    @Test fun `a focus turns the phone grey and back`() {
+        shadowOf(app).grantPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
+        app.settings.toggleInColour("camera")
+        app.settings.update { s -> s.withFocus(FocusId.NIGHT) { it.copy(grey = true) }.focusStarted(FocusId.NIGHT) }
+        app.phoneGrey.refresh()
+        assertEquals(grey, correction)
+        // A minute passing must not take the colour from an app that was opened in colour.
+        app.phoneGrey.onOpen("camera")
+        app.phoneGrey.refresh()
+        assertEquals(0, read(PhoneGrey.ENABLED))
+        app.phoneGrey.onHome()
+        assertEquals(grey, correction)
+        // Switched off in Android's settings: it stays off for the rest of this focus.
+        Secure.putInt(app.contentResolver, PhoneGrey.ENABLED, 0)
+        app.phoneGrey.onHome()
+        app.phoneGrey.onHome()
+        assertEquals(0, read(PhoneGrey.ENABLED))
+        app.settings.update { it.focusEnded(LocalDateTime.now()) }
+        app.phoneGrey.refresh()
+        app.settings.update { it.focusStarted(FocusId.NIGHT) }
+        app.phoneGrey.refresh()
+        assertEquals(grey, correction)
+        app.settings.update { it.focusEnded(LocalDateTime.now()) }
+        app.phoneGrey.refresh()
+        assertEquals(0, read(PhoneGrey.ENABLED))
+    }
+
     @Test fun `someone's own colour correction comes back`() {
         shadowOf(app).grantPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
         Secure.putInt(app.contentResolver, PhoneGrey.ENABLED, 1)
@@ -1206,6 +1383,7 @@ class PhoneGreyTest {
 @Config(sdk = [36], application = Application::class)
 class OpenAppsTest {
     private val tasks = linkedMapOf(7 to "p.mail", 8 to "p.maps", 9 to "p.mail")
+    private var asleep = 0
     private val stubborn = mutableSetOf<Int>()
     private val helper = object : ITasks.Stub() {
         override fun list() = tasks.entries.joinToString("") { (id, name) ->
@@ -1213,6 +1391,7 @@ class OpenAppsTest {
         }
         override fun remove(taskId: Int) { if (taskId !in stubborn) tasks -= taskId }
         override fun allowPhoneGrey() = Unit
+        override fun turnScreenOff() { asleep++ }
         override fun destroy() = Unit
     }
     private val mail = OpenApp("p.mail", 0)
@@ -1234,10 +1413,109 @@ class OpenAppsTest {
         assertEquals(setOf(maps), apps.open.value)
     }
 
+    @Test fun `turns the screen off only through the helper`() = runBlocking {
+        assertTrue(OpenApps(RuntimeEnvironment.getApplication()) { helper }.turnScreenOff())
+        assertEquals(1, asleep)
+        assertEquals(false, OpenApps(RuntimeEnvironment.getApplication()) { null }.turnScreenOff())
+    }
+
     @Test fun `without the helper nothing counts as closed`() = runBlocking {
         val apps = OpenApps(RuntimeEnvironment.getApplication()) { null }
         assertEquals(setOf(mail), apps.close(setOf(mail)))
         assertEquals(emptySet<OpenApp>(), apps.open.value)
         assertEquals(Helper.MISSING, apps.checkHelper())
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [26, 36], application = Application::class)
+class BackupTest {
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val file get() = Uri.fromFile(File(context.cacheDir, "backup.zip"))
+
+    @Test fun `a backup brings back the settings and picture but keeps the widgets`() = runBlocking {
+        val store = SettingsStore(context)
+        val backgrounds = BackgroundStore(context)
+        val backup = Backup(context, store, backgrounds) { false }
+        val source = File(context.cacheDir, "sky.png")
+        val sky = Bitmap.createBitmap(60, 120, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
+        source.outputStream().use { sky.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val picture = backgrounds.import(Uri.fromFile(source))
+        store.update {
+            Settings(favourites = listOf("a", "b"), background = Background.PICTURE, picture = picture, widgets = listOf(WidgetSlot(1, 90)), greyPhone = true, people = true)
+                .focusStarted(FocusId.WORK)
+        }
+        assertTrue(backup.save(file))
+
+        store.update { Settings(favourites = listOf("c"), widgets = listOf(WidgetSlot(7, 100))) }
+        backgrounds.keepOnly("")
+        assertTrue(backup.restore(file))
+        val now = store.settings.value
+        assertEquals(listOf("a", "b"), now.favourites)
+        assertEquals(listOf(WidgetSlot(7, 100)), now.widgets)
+        assertEquals(60, checkNotNull(backgrounds.load(checkNotNull(now.picture))).width)
+        // Greys need a permission this phone hasn't given, and a focus belongs to the moment.
+        assertEquals(false, now.greyPhone)
+        assertEquals(null, now.focusOn)
+        assertTrue(now.people)
+    }
+
+    @Test fun `another file changes nothing`() = runBlocking {
+        val store = SettingsStore(context).apply { toggleFavourite("a") }
+        val backup = Backup(context, store, BackgroundStore(context)) { true }
+        File(context.cacheDir, "backup.zip").writeText("not a backup")
+        assertEquals(false, backup.restore(file))
+        assertEquals(false, backup.restore(Uri.fromFile(File(context.cacheDir, "missing.zip"))))
+        assertEquals(listOf("a"), store.settings.value.favourites)
+    }
+}
+
+/** Reads from stand-ins for Android's own calendar and contacts. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26, 36], application = Application::class)
+class ProvidersTest {
+    private val context get() = RuntimeEnvironment.getApplication()
+
+    class Rows : ContentProvider() {
+        override fun onCreate() = true
+        override fun query(uri: Uri, columns: Array<out String>?, where: String?, values: Array<out String>?, order: String?) =
+            MatrixCursor(columns).apply { rows.forEach { addRow(it) } }
+        override fun getType(uri: Uri) = null
+        override fun insert(uri: Uri, values: ContentValues?) = null
+        override fun delete(uri: Uri, where: String?, values: Array<out String>?) = 0
+        override fun update(uri: Uri, values: ContentValues?, where: String?, args: Array<out String>?) = 0
+    }
+
+    @Test fun `declined, cancelled and all-day events are left out`() = runBlocking {
+        Robolectric.setupContentProvider(Rows::class.java, "com.android.calendar")
+        rows = listOf(
+            arrayOf(1, "Standup", 100, 200, 0, 1, 1), arrayOf(2, "Declined", 100, 200, 0, 2, 1),
+            arrayOf(3, "Cancelled", 100, 200, 0, 1, 2), arrayOf(4, "Holiday", 100, 200, 1, 0, null), arrayOf(5, null, 100, 200, 0, 0, null),
+        )
+        val agenda = Agenda(context)
+        agenda.refresh(true)
+        assertEquals(emptyList<CalendarEvent>(), agenda.events.value)
+        shadowOf(context).grantPermissions(Manifest.permission.READ_CALENDAR)
+        agenda.refresh(true)
+        assertEquals(listOf("Standup", ""), agenda.events.value.map { it.title })
+        agenda.refresh(false)
+        assertEquals(emptyList<CalendarEvent>(), agenda.events.value)
+    }
+
+    @Test fun `each contact is listed once with the first number`() = runBlocking {
+        Robolectric.setupContentProvider(Rows::class.java, "com.android.contacts")
+        rows = listOf(arrayOf(1, "k", "Ana", "111"), arrayOf(2, "m", "Marko", "222"), arrayOf(1, "k", "Ana", "333"), arrayOf(3, "n", null, "444"))
+        val people = People(context)
+        people.refresh(true)
+        assertEquals(emptyList<Person>(), people.people.value)
+        shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
+        people.refresh(true)
+        assertEquals(listOf(Person(1, "k", "Ana", "111"), Person(2, "m", "Marko", "222")), people.people.value)
+        assertEquals("tel:111", People.call(people.people.value[0]).dataString)
+    }
+
+    private companion object {
+        var rows: List<Array<Any?>> = emptyList()
     }
 }

@@ -99,6 +99,14 @@ class OpenApps(private val context: Context, private val connect: suspend () -> 
         ask { it.allowPhoneGrey() }
     }
 
+    /** False if the helper isn't there to do it. */
+    suspend fun turnScreenOff(): Boolean = ask { it.turnScreenOff() } != null
+
+    /** Starts the helper ahead of time, so that the first double tap doesn't have to wait for it. */
+    suspend fun wake() {
+        ask { }
+    }
+
     private suspend fun tasks(): List<OpenTask>? = ask { it.list() }?.let(::parseTasks)
 
     private fun show(tasks: List<OpenTask>) {

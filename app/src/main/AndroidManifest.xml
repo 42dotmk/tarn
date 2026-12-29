@@ -6,6 +6,11 @@
     <!-- For showing the whole phone in greys. Does nothing until it is granted from a computer. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
+    <!-- Asked for only when the user switches on the next event or contacts in search. A build that must do
+         without one can take it out with tools:node="remove" in its own manifest; the setting then goes too. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
     <!-- Lets the app list work before Tarn is the default home app. -->
     <queries>
         <intent>

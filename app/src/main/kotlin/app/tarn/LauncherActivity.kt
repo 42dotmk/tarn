@@ -1,5 +1,6 @@
 package app.tarn
 
+import android.Manifest
 import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.Intent
@@ -27,14 +28,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tarn.core.AppEntry
+import app.tarn.core.CalendarEvent
+import app.tarn.core.FocusId
+import app.tarn.core.Person
+import app.tarn.data.Agenda
 import app.tarn.data.AppIcon
 import app.tarn.data.Conversation
+import app.tarn.data.Helper
 import app.tarn.data.NotificationListener
+import app.tarn.data.People
 import app.tarn.data.Settings
 import app.tarn.data.WidgetBoard
 import app.tarn.data.WidgetOffer
 import app.tarn.data.WidgetSlot
+import app.tarn.data.declares
+import app.tarn.data.has
 import app.tarn.data.sendReply
+import app.tarn.ui.Access
 import app.tarn.ui.IconSource
 import app.tarn.ui.LauncherHost
 import app.tarn.ui.LauncherRoot
@@ -44,6 +54,8 @@ import app.tarn.ui.LocalWidgets
 import app.tarn.ui.WindowGlass
 import app.tarn.ui.isDark
 import app.tarn.ui.rememberClock
+import java.time.LocalDate
+import java.time.LocalDateTime
 import rikka.shizuku.Shizuku
 
 class LauncherActivity : ComponentActivity(), LauncherHost {
@@ -53,12 +65,31 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
     private var isDefaultHome by mutableStateOf(false)
     private var previewsAllowed by mutableStateOf(false)
     private var greyAllowed by mutableStateOf(false)
+    private var calendar by mutableStateOf(Access.MISSING)
+    private var contacts by mutableStateOf(Access.MISSING)
     private val askForRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshAccess() }
 
     private val askForPicture = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { source ->
         if (source != null) {
             model.usePicture(source) { Toast.makeText(this, R.string.cannot_open_picture, Toast.LENGTH_SHORT).show() }
         }
+    }
+
+    private val askForCalendar = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) model.refresh() else tell(R.string.calendar_refused)
+        tarn.settings.update { it.copy(nextEvent = granted) }
+        refreshAccess()
+    }
+    private val askForContacts = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) tell(R.string.contacts_refused)
+        tarn.settings.update { it.copy(people = granted) }
+        refreshAccess()
+    }
+    private val askWhereToSave = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { target ->
+        if (target != null) model.saveBackup(target) { tell(if (it) R.string.backup_saved else R.string.backup_failed) }
+    }
+    private val askWhatToRestore = registerForActivityResult(ActivityResultContracts.OpenDocument()) { source ->
+        if (source != null) model.restoreBackup(source) { tell(if (it) R.string.restore_done else R.string.restore_failed) }
     }
 
     private val widgets by lazy { WidgetBoard(this) }
@@ -89,7 +120,7 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
                 enableEdgeToEdge(bars, bars)
             }
             CompositionLocalProvider(LocalIcons provides iconSource, LocalWidgets provides widgets, LocalWallpaperGlass provides glass) {
-                LauncherRoot(state, screen, rememberClock(), backdrop, isDefaultHome, previewsAllowed, homePresses, this, greyAllowed) { model.screen.value = it }
+                LauncherRoot(state, screen, rememberClock(), backdrop, isDefaultHome, previewsAllowed, homePresses, this, greyAllowed, calendar, contacts) { model.screen.value = it }
             }
         }
     }
@@ -122,7 +153,7 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
         tarn.phoneGrey.onHome()
         tarn.apps.reload()
         refreshAccess()
-        model.refreshOpenApps()
+        model.refresh()
         offerAsHome()
     }
 
@@ -144,7 +175,55 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
         isDefaultHome = holdsHome()
         previewsAllowed = NotificationListener.isAllowed(this)
         checkGreyAccess()
+        calendar = accessTo(Manifest.permission.READ_CALENDAR)
+        contacts = accessTo(Manifest.permission.READ_CONTACTS)
     }
+
+    private fun accessTo(permission: String) = when {
+        has(permission) -> Access.GRANTED
+        declares(permission) -> Access.MISSING
+        else -> Access.NOT_IN_BUILD
+    }
+
+    override fun showNextEvent(on: Boolean) =
+        if (on && !tarn.agenda.allowed) askForCalendar.launch(Manifest.permission.READ_CALENDAR) else change { it.copy(nextEvent = on) }
+
+    override fun findPeople(on: Boolean) =
+        if (on && !tarn.people.allowed) askForContacts.launch(Manifest.permission.READ_CONTACTS) else change { it.copy(people = on) }
+
+    override fun openEvent(event: CalendarEvent) = start(Agenda.show(event))
+    override fun openPerson(person: Person) = reach(People.show(person))
+    override fun call(person: Person) = reach(People.call(person))
+    override fun message(person: Person) = reach(People.message(person))
+
+    private fun reach(intent: Intent) {
+        start(intent)
+        model.screen.value = Screen.HOME
+    }
+
+    override fun startFocus(id: FocusId) = change { it.focusStarted(id) }
+    override fun endFocus() = change { it.focusEnded(LocalDateTime.now()) }
+
+    override fun turnScreenOff() = model.turnScreenOff {
+        // Says what is missing, now that the user can see nothing happened.
+        tell(if (tarn.openApps.checkHelper() == Helper.STOPPED) R.string.screen_off_stopped else R.string.screen_off_failed)
+    }
+
+    override fun useDoubleTap(on: Boolean) {
+        change { it.copy(doubleTap = on) }
+        model.refresh()
+    }
+
+    override fun saveBackup() = ask { askWhereToSave.launch("TarnView ${LocalDate.now()}.zip") }
+
+    // File managers don't agree on a zip file's type, so all files are offered. Tarn checks what it gets.
+    override fun restoreBackup() = ask { askWhatToRestore.launch(arrayOf("*/*")) }
+
+    private fun ask(question: () -> Unit) {
+        runCatching(question).onFailure { tell(R.string.cannot_open_action) }
+    }
+
+    private fun tell(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     override fun checkGreyAccess() {
         greyAllowed = tarn.phoneGrey.allowed

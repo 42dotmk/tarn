@@ -14,6 +14,10 @@ every other app is one slide along the letter edge away. The letters show while 
 - **Hold and drag** a favourite to move it.
 - **Message previews** under favourites, if you allow notification access (`previews` build only). Apps that
   allow it, such as most messengers, can be answered from there.
+- **Focus.** At work or at night, only the apps you choose show. By hand or at set hours, in black and white if you like.
+- **Next event** under the clock, and **contacts in search** to call or message. Both off until you allow them.
+- **Backup** of your favourites, settings and background to a file.
+- **Double tap** to turn off the screen, through Shizuku.
 - **Private.** The app has no internet permission. See the [privacy policy](PRIVACY.md).
 
 ## Download

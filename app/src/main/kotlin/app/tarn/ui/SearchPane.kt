@@ -1,5 +1,16 @@
 package app.tarn.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
+import app.tarn.core.Person
+import app.tarn.core.sectionLetter
+import app.tarn.data.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -42,6 +53,7 @@ import app.tarn.LauncherState
 import app.tarn.R
 import app.tarn.core.AppEntry
 import app.tarn.core.searchApps
+import app.tarn.core.searchPeople
 
 /** Results build upwards from the field, so the best match sits closest to the keyboard. */
 @Composable
@@ -56,19 +68,21 @@ fun SearchPane(
     modifier: Modifier = Modifier,
     /** Whether something open on top of the search, such as an app's menu, is why the keyboard went away. */
     covered: Boolean = false,
+    host: LauncherHost,
     initialQuery: String = "",
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     var query by remember { mutableStateOf(initialQuery) }
-    val results = remember(query, state.apps) { searchApps(state.apps, query) }
+    val results = remember(query, state.searchable) { searchApps(state.searchable, query) }
+    val people = remember(query, state.people) { searchPeople(state.people, query) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     CloseWithKeyboard(covered, onClose)
 
     Column(modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
-            if (query.isNotBlank() && results.isEmpty()) {
+            if (query.isNotBlank() && results.isEmpty() && people.isEmpty()) {
                 Column(Modifier.padding(start = 28.dp, end = 28.dp, bottom = 12.dp)) {
                     Text(stringResource(R.string.search_none, query.trim()), style = type.titleMedium, color = colors.onBackground)
                     TextButton({ onWeb(query.trim()) }) { Text(stringResource(R.string.search_web), style = type.labelLarge) }
@@ -78,6 +92,7 @@ fun SearchPane(
                 items(results, key = { it.key }) { app ->
                     AppRow(app, state.settings, { onOpen(app) }, { onMenu(app) }, preview = state.previewOf(app), onReply = { onReply(app) }, onClose = { onCloseApp(app) }.takeIf { state.isOpen(app) })
                 }
+                items(people, key = { "person ${it.id}" }) { person -> PersonRow(person, state.settings, host) }
             }
         }
         TextField(
@@ -87,7 +102,7 @@ fun SearchPane(
             textStyle = type.titleMedium,
             singleLine = true,
             shape = CircleShape,
-            placeholder = { Text(stringResource(R.string.search_apps), style = type.titleMedium) },
+            placeholder = { Text(stringResource(if (state.people.isEmpty()) R.string.search_apps else R.string.search_all), style = type.titleMedium) },
             leadingIcon = {
                 IconButton(onClose) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
             },
@@ -97,7 +112,7 @@ fun SearchPane(
                 }
             },
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { results.firstOrNull()?.let(onOpen) }),
+            keyboardActions = KeyboardActions(onGo = { results.firstOrNull()?.let(onOpen) ?: people.firstOrNull()?.let(host::openPerson) }),
             colors = TextFieldDefaults.colors(
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
@@ -120,5 +135,35 @@ private fun CloseWithKeyboard(covered: Boolean, onClose: () -> Unit) {
     LaunchedEffect(open) {
         if (wasOpen && !open && focused && !covered) onClose()
         wasOpen = open
+    }
+}
+
+/** Someone from the contacts. A tap opens their card, which has their other numbers and apps. */
+@Composable
+private fun PersonRow(person: Person, settings: Settings, host: LauncherHost) {
+    val colors = MaterialTheme.colorScheme
+    val metrics = settings.itemSize.metrics
+    Row(
+        Modifier.fillMaxWidth().clickable { host.openPerson(person) }.heightIn(min = metrics.height).padding(start = 28.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(metrics.gap),
+    ) {
+        if (settings.showIcons) {
+            Box(Modifier.size(metrics.icon).background(colors.surfaceContainer, CircleShape), contentAlignment = Alignment.Center) {
+                Text(sectionLetter(person.name), style = MaterialTheme.typography.labelLarge, color = colors.onBackground, modifier = Modifier.clearAndSetSemantics { })
+            }
+        }
+        Text(
+            person.name,
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = metrics.text, lineHeight = metrics.line),
+            color = colors.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Row {
+            IconButton({ host.call(person) }) { Icon(painterResource(R.drawable.ic_call), stringResource(R.string.call, person.name), tint = colors.onSurfaceVariant) }
+            IconButton({ host.message(person) }) { Icon(painterResource(R.drawable.ic_message), stringResource(R.string.message, person.name), tint = colors.onSurfaceVariant) }
+        }
     }
 }

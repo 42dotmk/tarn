@@ -2,11 +2,16 @@ package app.tarn.data
 
 import android.content.Context
 import androidx.core.content.edit
+import app.tarn.core.Focus
+import app.tarn.core.FocusId
+import app.tarn.core.FocusPause
 import app.tarn.core.Framing
+import app.tarn.core.activeFocus
 import app.tarn.core.movedBy
 import app.tarn.core.reorderedAs
 import app.tarn.core.toggled
 import app.tarn.core.withMoved
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,7 +58,35 @@ data class Settings(
     val inColour: Set<String> = emptySet(),
     /** Marks open apps and lets them be closed. Needs Shizuku. */
     val openApps: Boolean = false,
+    /** Shows the next appointment under the clock. Needs the calendar permission. */
+    val nextEvent: Boolean = false,
+    /** Finds contacts in the search. Needs the contacts permission. */
+    val people: Boolean = false,
+    /** Turns the screen off on a double tap. Needs Shizuku. */
+    val doubleTap: Boolean = false,
+    val focuses: List<Focus> = Focus.DEFAULTS,
+    /** The focus switched on by hand. */
+    val focusOn: FocusId? = null,
+    val focusPause: FocusPause? = null,
 ) {
+    fun focusAt(now: LocalDateTime): Focus? = activeFocus(focuses, focusOn, focusPause, now)
+
+    fun withFocus(id: FocusId, change: (Focus) -> Focus) = copy(focuses = focuses.map { if (it.id == id) change(it) else it })
+
+    fun focusStarted(id: FocusId) = copy(focusOn = id, focusPause = null)
+
+    /** Ends the focus that is on. If its scheduled time is still running, it stays off until that is over. */
+    fun focusEnded(now: LocalDateTime): Settings {
+        val until = focusAt(now)?.let { focus -> focus.endsAt(now)?.let { FocusPause(focus.id, it) } }
+        return copy(focusOn = null, focusPause = until)
+    }
+
+    /** Puts the apps on the home screen into [order]: those of the focus that is on, or else the favourites. */
+    fun reordered(order: List<String>, now: LocalDateTime): Settings {
+        val focus = focusAt(now) ?: return copy(favourites = favourites.reorderedAs(order))
+        return withFocus(focus.id) { it.copy(apps = it.apps.reorderedAs(order)) }
+    }
+
     fun withWidgetHeight(id: Int, height: Int) =
         copy(widgets = widgets.map { if (it.id == id) it.copy(height = height) else it })
 
@@ -87,7 +120,7 @@ class SettingsStore(context: Context) {
     fun moveFavourite(key: String, step: Int, visible: Set<String>) =
         update { it.copy(favourites = it.favourites.movedBy(key, step, visible)) }
 
-    fun reorderFavourites(order: List<String>) = update { it.copy(favourites = it.favourites.reorderedAs(order)) }
+    fun reorderFavourites(order: List<String>) = update { it.reordered(order, LocalDateTime.now()) }
 
     fun toggleHidden(key: String) =
         update { it.copy(hidden = if (key in it.hidden) it.hidden - key else it.hidden + key) }
@@ -100,9 +133,9 @@ class SettingsStore(context: Context) {
         it.copy(customLabels = if (name.isEmpty()) it.customLabels - key else it.customLabels + (key to name))
     }
 
-    private companion object {
-        const val KEY = "settings"
-        const val OFFERED = "offeredAsHome"
+    internal companion object {
+        private const val KEY = "settings"
+        private const val OFFERED = "offeredAsHome"
 
         fun encode(s: Settings): String = JSONObject()
             .put("palette", s.palette.name)
@@ -129,7 +162,41 @@ class SettingsStore(context: Context) {
             .put("greyPhone", s.greyPhone)
             .put("inColour", JSONArray(s.inColour))
             .put("openApps", s.openApps)
+            .put("nextEvent", s.nextEvent)
+            .put("people", s.people)
+            .put("doubleTap", s.doubleTap)
+            .put("focuses", JSONArray(s.focuses.map(::encode)))
+            .putOpt("focusOn", s.focusOn?.name)
+            .putOpt("focusPaused", s.focusPause?.id?.name)
+            .putOpt("focusPausedUntil", s.focusPause?.until?.toString())
             .toString()
+
+        private fun encode(f: Focus) = JSONObject()
+            .put("id", f.id.name)
+            .put("apps", JSONArray(f.apps))
+            .put("scheduled", f.scheduled)
+            .put("days", JSONArray(f.days.sorted()))
+            .put("from", f.from)
+            .put("to", f.to)
+            .put("grey", f.grey)
+
+        private fun focusesIn(list: JSONArray?): List<Focus> {
+            val saved = if (list == null) emptyList() else List(list.length()) { list.getJSONObject(it) }
+            return Focus.DEFAULTS.map { base ->
+                val json = saved.find { it.optString("id") == base.id.name } ?: return@map base
+                val days = json.optJSONArray("days")
+                base.copy(
+                    apps = json.optJSONArray("apps").strings(),
+                    scheduled = json.optBoolean("scheduled"),
+                    days = if (days == null) base.days else List(days.length()) { days.getInt(it) }.filter { it in 1..7 }.toSet(),
+                    from = json.optInt("from", base.from).coerceIn(0, 1439),
+                    to = json.optInt("to", base.to).coerceIn(0, 1439),
+                    grey = json.optBoolean("grey"),
+                )
+            }
+        }
+
+        private fun focusIn(name: String) = FocusId.entries.find { it.name == name }
 
         fun decode(text: String?): Settings {
             val json = text?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return Settings()
@@ -166,9 +233,17 @@ class SettingsStore(context: Context) {
                 greyPhone = json.optBoolean("greyPhone"),
                 inColour = json.optJSONArray("inColour").strings().toSet(),
                 openApps = json.optBoolean("openApps"),
+                nextEvent = json.optBoolean("nextEvent"),
+                people = json.optBoolean("people"),
+                doubleTap = json.optBoolean("doubleTap"),
+                focuses = focusesIn(json.optJSONArray("focuses")),
+                focusOn = focusIn(json.optString("focusOn")),
+                focusPause = focusIn(json.optString("focusPaused"))?.let { id ->
+                    runCatching { FocusPause(id, LocalDateTime.parse(json.optString("focusPausedUntil"))) }.getOrNull()
+                },
             )
         }
 
-        fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else List(length()) { getString(it) }
+        private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else List(length()) { getString(it) }
     }
 }

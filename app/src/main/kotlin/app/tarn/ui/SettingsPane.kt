@@ -69,6 +69,8 @@ import app.tarn.LauncherState
 import app.tarn.R
 import app.tarn.core.Framing
 import app.tarn.core.AppEntry
+import app.tarn.core.FocusId
+import app.tarn.core.toggled
 import app.tarn.data.Backdrop
 import app.tarn.data.Background
 import app.tarn.data.Brightness
@@ -113,11 +115,11 @@ private fun Labels(title: String, body: String?, modifier: Modifier = Modifier) 
 private val rowPadding = Modifier.padding(horizontal = 28.dp, vertical = 10.dp)
 
 @Composable
-private fun LinkRow(title: String, body: String?, onClick: () -> Unit) =
+internal fun LinkRow(title: String, body: String?, onClick: () -> Unit) =
     Labels(title, body, Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).then(rowPadding))
 
 @Composable
-private fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
+internal fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
     Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).then(rowPadding),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -244,6 +246,10 @@ fun SettingsPane(
     onAllowGrey: () -> Unit,
     onOpenApps: (Boolean) -> Unit,
     onSetUpOpenApps: () -> Unit,
+    host: LauncherHost,
+    calendar: Access,
+    contacts: Access,
+    onFocus: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -338,10 +344,17 @@ fun SettingsPane(
             LinkRow(stringResource(R.string.picture_change), null, onChoosePicture)
         }
 
+        GroupTitle(stringResource(R.string.focus))
+        LinkRow(
+            stringResource(R.string.focus_set_up),
+            state.focus?.let { stringResource(R.string.focus_is_on, stringResource(it.id.title)) } ?: stringResource(R.string.focus_set_up_body),
+            onFocus,
+        )
+
         GroupTitle(stringResource(R.string.settings_phone))
         if (greyAllowed) {
             SwitchRow(stringResource(R.string.grey_phone), stringResource(R.string.grey_phone_body), s.greyPhone, onGreyPhone)
-            if (s.greyPhone) LinkRow(
+            if (s.greyPhone || s.focuses.any { it.grey }) LinkRow(
                 stringResource(R.string.in_colour),
                 if (s.inColour.isEmpty()) stringResource(R.string.in_colour_none)
                 else state.apps.filter { it.key in s.inColour }.joinToString { it.label },
@@ -353,7 +366,8 @@ fun SettingsPane(
             if (settingUp) GreySetUp(onCheckGreyAccess, onAllowGrey.takeIf { state.helper == Helper.READY })
         }
         SwitchRow(stringResource(R.string.open_apps), stringResource(R.string.open_apps_body), s.openApps, onOpenApps)
-        if (s.openApps) {
+        SwitchRow(stringResource(R.string.double_tap), stringResource(R.string.double_tap_body), s.doubleTap, host::useDoubleTap)
+        if (s.openApps || s.doubleTap) {
             if (state.helper == Helper.UNSUPPORTED || state.helper == Helper.READY) {
                 Text(
                     stringResource(state.helper.explained),
@@ -367,7 +381,7 @@ fun SettingsPane(
         }
 
         GroupTitle(stringResource(R.string.settings_home))
-        LinkRow(stringResource(R.string.settings_favourites), stringResource(R.string.settings_favourites_body, state.favourites.size), onFavourites)
+        LinkRow(stringResource(R.string.settings_favourites), stringResource(R.string.settings_favourites_body, state.allFavourites.size), onFavourites)
         LinkRow(
             stringResource(R.string.widget_add),
             stringResource(if (s.widgets.isEmpty()) R.string.settings_widgets_body else R.string.settings_widgets_hold),
@@ -377,6 +391,13 @@ fun SettingsPane(
             SwitchRow(stringResource(R.string.widgets_grey), stringResource(R.string.widgets_grey_body), s.widgetsInGrey) { on ->
                 onChange { it.copy(widgetsInGrey = on) }
             }
+        }
+        // Without the permission these show as off, even if a restored backup had them on.
+        if (calendar != Access.NOT_IN_BUILD) {
+            SwitchRow(stringResource(R.string.next_event), stringResource(R.string.next_event_body), s.nextEvent && calendar == Access.GRANTED, host::showNextEvent)
+        }
+        if (contacts != Access.NOT_IN_BUILD) {
+            SwitchRow(stringResource(R.string.people), stringResource(R.string.people_body), s.people && contacts == Access.GRANTED, host::findPeople)
         }
         var explaining by remember { mutableStateOf(false) }
         if (BuildConfig.PREVIEWS) LinkRow(
@@ -405,6 +426,17 @@ fun SettingsPane(
                 TextButton({ onUnhide(app) }) { Text(stringResource(R.string.action_unhide)) }
             }
         }
+        GroupTitle(stringResource(R.string.backup))
+        var replacing by remember { mutableStateOf(false) }
+        LinkRow(stringResource(R.string.backup_save), stringResource(R.string.backup_save_body), host::saveBackup)
+        LinkRow(stringResource(R.string.backup_restore), stringResource(R.string.backup_restore_body)) { replacing = true }
+        if (replacing) AlertDialog(
+            onDismissRequest = { replacing = false },
+            title = { Text(stringResource(R.string.restore_ask), style = MaterialTheme.typography.headlineSmall) },
+            text = { Text(stringResource(R.string.restore_ask_body)) },
+            confirmButton = { TextButton({ replacing = false; host.restoreBackup() }) { Text(stringResource(R.string.restore_pick)) } },
+            dismissButton = { TextButton({ replacing = false }) { Text(stringResource(R.string.cancel)) } },
+        )
         GroupTitle(stringResource(R.string.settings_about))
         LinkRow(stringResource(R.string.privacy), stringResource(R.string.privacy_body), onPrivacyPolicy)
         Text(
@@ -458,19 +490,34 @@ private fun GreySetUp(onCheck: () -> Unit, onAllow: (() -> Unit)?) = Column(Modi
 
 /** Picks the apps that stay in colour while the phone is grey. */
 @Composable
-fun ColourPane(state: LauncherState, onToggle: (AppEntry) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) =
-    LazyColumn(modifier.fillMaxSize()) {
-        item { PaneTitle(stringResource(R.string.in_colour), onBack) }
+fun ColourPane(state: LauncherState, onToggle: (AppEntry) -> Unit, onBack: () -> Unit) =
+    AppPicker(state, stringResource(R.string.in_colour), stringResource(R.string.in_colour_limits), state.settings.inColour, onToggle, onBack)
+
+/** Picks the apps that show while a focus is on. */
+@Composable
+fun FocusAppsPane(state: LauncherState, id: FocusId, host: LauncherHost, onBack: () -> Unit) = AppPicker(
+    state,
+    stringResource(R.string.focus_apps, stringResource(id.title)),
+    stringResource(R.string.focus_apps_body),
+    state.settings.focuses.first { it.id == id }.apps.toSet(),
+    { app -> host.change { s -> s.withFocus(id) { it.copy(apps = it.apps.toggled(app.key)) } } },
+    onBack,
+)
+
+@Composable
+private fun AppPicker(state: LauncherState, title: String, body: String, picked: Set<String>, onToggle: (AppEntry) -> Unit, onBack: () -> Unit) =
+    LazyColumn(Modifier.fillMaxSize()) {
+        item { PaneTitle(title, onBack) }
         item {
             Text(
-                stringResource(R.string.in_colour_limits),
+                body,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 28.dp, end = 28.dp, bottom = 12.dp),
             )
         }
-        items(state.sections.flatMap { it.apps }, key = { it.key }) { app ->
-            PickRow(app, state.settings, app.key in state.settings.inColour, { onToggle(app) }, Modifier) {}
+        items(state.allSections.flatMap { it.apps }, key = { it.key }) { app ->
+            PickRow(app, state.settings, app.key in picked, { onToggle(app) }, Modifier) {}
         }
     }
 
@@ -482,8 +529,8 @@ fun FavouritesPane(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val favourites = state.favourites
-    val others = state.sections.flatMap { it.apps }.filter { app -> app.key !in state.settings.favourites }
+    val favourites = state.allFavourites
+    val others = state.allSections.flatMap { it.apps }.filter { app -> app.key !in state.settings.favourites }
     LazyColumn(modifier.fillMaxSize()) {
         item { PaneTitle(stringResource(R.string.choose_favourites), onBack) }
         if (favourites.isNotEmpty()) item { GroupTitle(stringResource(R.string.on_home)) }

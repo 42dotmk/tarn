@@ -28,6 +28,9 @@ import androidx.compose.ui.unit.dp
 import app.tarn.LauncherState
 import app.tarn.Screen
 import app.tarn.core.AppEntry
+import app.tarn.core.CalendarEvent
+import app.tarn.core.FocusId
+import app.tarn.core.Person
 import app.tarn.core.railIndexAt
 import app.tarn.data.Backdrop
 import app.tarn.data.Background
@@ -35,6 +38,9 @@ import app.tarn.data.Conversation
 import app.tarn.data.Settings
 import app.tarn.data.WidgetOffer
 import kotlinx.coroutines.delay
+
+/** Whether the user has allowed something Android guards. Some builds leave a permission out altogether. */
+enum class Access { NOT_IN_BUILD, MISSING, GRANTED }
 
 /** Everything the screens ask of the activity. */
 interface LauncherHost : AppActions {
@@ -65,6 +71,19 @@ interface LauncherHost : AppActions {
     fun addWidget(offer: WidgetOffer)
     fun setUpWidget(id: Int)
     fun removeWidget(id: Int)
+    /** These two ask for the permission first if it is missing. */
+    fun showNextEvent(on: Boolean)
+    fun findPeople(on: Boolean)
+    fun openEvent(event: CalendarEvent)
+    fun openPerson(person: Person)
+    fun call(person: Person)
+    fun message(person: Person)
+    fun startFocus(id: FocusId)
+    fun endFocus()
+    fun useDoubleTap(on: Boolean)
+    fun turnScreenOff()
+    fun saveBackup()
+    fun restoreBackup()
 }
 
 @Composable
@@ -78,6 +97,8 @@ fun LauncherRoot(
     homePresses: Int,
     host: LauncherHost,
     greyAllowed: Boolean = false,
+    calendar: Access = Access.MISSING,
+    contacts: Access = Access.MISSING,
     onScreen: (Screen) -> Unit,
 ) = TarnTheme(state.settings) {
     val colors = MaterialTheme.colorScheme
@@ -85,6 +106,7 @@ fun LauncherRoot(
     var editingWidget by remember { mutableStateOf<Int?>(null) }
     var letter by remember { mutableStateOf<Int?>(null) }
     var replyFor by remember { mutableStateOf<String?>(null) }
+    var choosingFor by remember { mutableStateOf(FocusId.WORK) }
     val drafts = remember { mutableStateMapOf<String, String>() }
     val openReply = { app: AppEntry -> replyFor = app.key }
     val openMenu = { app: AppEntry -> menuFor = app.key }
@@ -111,7 +133,13 @@ fun LauncherRoot(
     var area by remember { mutableStateOf<LayoutCoordinates?>(null) }
     BackHandler {
         editingWidget = null
-        onScreen(if (screen == Screen.FAVOURITES || screen == Screen.WIDGETS || screen == Screen.COLOUR) Screen.SETTINGS else Screen.HOME)
+        onScreen(
+            when (screen) {
+                Screen.FAVOURITES, Screen.WIDGETS, Screen.COLOUR, Screen.FOCUS -> Screen.SETTINGS
+                Screen.FOCUS_APPS -> Screen.FOCUS
+                else -> Screen.HOME
+            },
+        )
     }
 
     CompositionLocalProvider(LocalContentColor provides colors.onBackground, LocalTouchKeepers provides keepers) {
@@ -162,7 +190,11 @@ fun LauncherRoot(
                                 bleed = bleed,
                                 onSearch = { onScreen(Screen.SEARCH) },
                                 onSettings = { onScreen(Screen.SETTINGS) },
-                                onChooseFavourites = { onScreen(Screen.FAVOURITES) },
+                                onChooseFavourites = {
+                                    val focus = state.focus
+                                    if (focus != null) choosingFor = focus.id
+                                    onScreen(if (focus != null) Screen.FOCUS_APPS else Screen.FAVOURITES)
+                                },
                             )
                         } else {
                             AppsPane(state, letter, railTop, railHeight, bleed, host::open, openMenu, openReply, { host.close(listOf(it)) })
@@ -186,7 +218,7 @@ fun LauncherRoot(
                         )
                     }
                 }
-                Screen.SEARCH -> SearchPane(state, host::open, openMenu, openReply, { host.close(listOf(it)) }, host::searchWeb, { onScreen(Screen.HOME) }, covered = menuFor != null || replyFor != null)
+                Screen.SEARCH -> SearchPane(state, host::open, openMenu, openReply, { host.close(listOf(it)) }, host::searchWeb, { onScreen(Screen.HOME) }, covered = menuFor != null || replyFor != null, host = host)
                 Screen.SETTINGS -> SettingsPane(
                     state, backdrop, isDefaultHome, previewsAllowed, host::change, host::makeDefaultHome, host::openPreviewAccess, host::choosePicture,
                     onAgreeToPreviews = host::agreeToPreviews,
@@ -201,10 +233,23 @@ fun LauncherRoot(
                     onOpenApps = host::showOpenApps,
                     onSetUpOpenApps = host::setUpOpenApps,
                     onInColour = { onScreen(Screen.COLOUR) },
+                    host = host,
+                    calendar = calendar,
+                    contacts = contacts,
+                    onFocus = { onScreen(Screen.FOCUS) },
                     onBack = { onScreen(Screen.HOME) },
                 )
                 Screen.WIDGETS -> WidgetPicker(state.settings, host::addWidget, { onScreen(Screen.SETTINGS) })
                 Screen.COLOUR -> ColourPane(state, host::toggleInColour, { onScreen(Screen.SETTINGS) })
+                Screen.FOCUS -> FocusPane(
+                    state, greyAllowed, host,
+                    onApps = {
+                        choosingFor = it
+                        onScreen(Screen.FOCUS_APPS)
+                    },
+                    onBack = { onScreen(Screen.SETTINGS) },
+                )
+                Screen.FOCUS_APPS -> FocusAppsPane(state, choosingFor, host, { onScreen(Screen.FOCUS) })
                 Screen.FAVOURITES -> FavouritesPane(state, host::toggleFavourite, host::moveFavourite, { onScreen(Screen.SETTINGS) })
             }
         }

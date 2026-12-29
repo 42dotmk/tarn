@@ -47,12 +47,14 @@ class BackgroundStore(private val context: Context) {
         }.onFailure { Log.w("Tarn", "Could not import the picture", it) }.getOrNull()
     }
 
+    fun fileOf(name: String) = File(folder, name)
+
     /** Deletes every stored picture but [name]. Call once the settings point at it. */
     suspend fun keepOnly(name: String) = withContext(Dispatchers.IO) {
         folder.listFiles().orEmpty().filter { it.name != name }.forEach { it.delete() }
     }
 
-    suspend fun load(name: String): Bitmap? = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(File(folder, name).path) }
+    suspend fun load(name: String): Bitmap? = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(fileOf(name).path) }
 
     @RequiresApi(Build.VERSION_CODES.P)
     private fun decode(source: Uri): Bitmap =
