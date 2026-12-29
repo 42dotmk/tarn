@@ -613,6 +613,32 @@ class ScreensTest {
         shot("bleed-apps")
     }
 
+    @Test fun `pulling up hard at the end of the list opens search`() {
+        settings = settings.copy(favourites = apps.take(14).map { it.key })
+        show()
+        fun drag(vararg steps: Float) {
+            compose.onRoot().performTouchInput {
+                down(Offset(width * 0.3f, height * 0.7f))
+                steps.forEach { step -> repeat(8) { moveBy(Offset(0f, height * step / 8)) } }
+                up()
+            }
+            compose.waitForIdle()
+        }
+        // The swipe that brings the list to its end only scrolls, even though it goes on far past it.
+        drag(-0.6f)
+        assertEquals(Screen.HOME, screen)
+        // Then a light pull, one that is taken back, and one the other way do nothing either.
+        drag(-0.05f)
+        drag(-0.3f, 0.28f)
+        assertEquals(Screen.HOME, screen)
+        // That scrolled the list back a little, so it has to come to its end again first.
+        drag(-0.6f)
+        assertEquals(Screen.HOME, screen)
+        drag(-0.3f)
+        assertEquals(Screen.SEARCH, screen)
+        assertEquals(emptyList<String>(), opened)
+    }
+
     @Test fun `clock scrolls away with a long list of favourites`() {
         settings = settings.copy(favourites = apps.take(14).map { it.key })
         show()

@@ -155,7 +155,7 @@ fun HomePane(
         var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
         BoxWithConstraints(Modifier.fillMaxSize().fadingUnderStatusBar(bleed).onGloballyPositioned { viewport = it }) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = maxHeight)
+                Modifier.fillMaxWidth().onPullUp(scroll, onSearch).verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = maxHeight)
                     .padding(top = bleed.top, bottom = bleed.bottom + IconBarHeight),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
