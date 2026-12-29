@@ -36,6 +36,7 @@ interface LauncherHost : AppActions {
     fun searchWeb(query: String)
     fun makeDefaultHome()
     fun openPreviewAccess()
+    fun openAndroidSettings()
     fun choosePicture()
     fun change(change: (Settings) -> Settings)
     fun moveFavourite(app: AppEntry, step: Int)

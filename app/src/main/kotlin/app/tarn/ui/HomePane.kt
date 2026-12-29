@@ -184,6 +184,9 @@ fun HomePane(
             IconButton(onSettings) {
                 Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), tint = colors.onSurfaceVariant)
             }
+            IconButton(host::openAndroidSettings) {
+                Icon(painterResource(R.drawable.ic_android_settings), stringResource(R.string.android_settings), tint = colors.onSurfaceVariant)
+            }
         }
     }
 }

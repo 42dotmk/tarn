@@ -157,6 +157,8 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
 
     override fun searchWeb(query: String) = start(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query))
 
+    override fun openAndroidSettings() = start(Intent(SystemSettings.ACTION_SETTINGS))
+
     override fun openPreviewAccess() = start(Intent(SystemSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
 
     /**

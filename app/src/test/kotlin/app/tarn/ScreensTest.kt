@@ -143,6 +143,7 @@ class ScreensTest {
         override fun addWidget(offer: WidgetOffer) = change { it.copy(widgets = it.widgets + WidgetSlot(9, 100)) }
         override fun setUpWidget(id: Int) {}
         override fun removeWidget(id: Int) = change { s -> s.copy(widgets = s.widgets.filter { it.id != id }) }
+        override fun openAndroidSettings() {}
         override fun choosePicture() { pickerOpened++ }
         override fun change(change: (Settings) -> Settings) { settings = change(settings) }
         override fun moveFavourite(app: AppEntry, step: Int) {}
@@ -597,7 +598,9 @@ class LauncherActivityTest {
     @get:Rule val compose = createAndroidComposeRule<LauncherActivity>()
 
     @Test fun `starts and returns home`() {
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithContentDescription("Android settings").performClick()
+        assertEquals(android.provider.Settings.ACTION_SETTINGS, shadowOf(compose.activity).nextStartedActivity.action)
+        compose.onNodeWithContentDescription("Tarn settings").performClick()
         compose.onNodeWithText("Monochrome").assertIsDisplayed()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithContentDescription("Search apps").assertIsDisplayed()

@@ -4,7 +4,8 @@
     <string name="notification_access_label">Tarn message previews</string>
 
     <string name="search_apps">Search apps</string>
-    <string name="settings">Settings</string>
+    <string name="settings">Tarn settings</string>
+    <string name="android_settings">Android settings</string>
     <string name="back">Back</string>
     <string name="clear">Clear</string>
     <string name="work_badge">Work</string>
