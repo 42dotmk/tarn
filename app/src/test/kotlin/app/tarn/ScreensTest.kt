@@ -172,7 +172,9 @@ class ScreensTest {
         override fun openCalendar() {}
         override fun searchWeb(query: String) {}
         override fun makeDefaultHome() {}
-        override fun openPreviewAccess() {}
+        override fun openPreviewAccess() { asked += "access" }
+        override fun agreeToPreviews() { asked += "agreed" }
+        override fun openPrivacyPolicy() { asked += "privacy" }
         override fun reply(app: AppEntry, conversation: Conversation, text: String) = replies.add(conversation.key to text)
         override fun addWidget(offer: WidgetOffer) = change { it.copy(widgets = it.widgets + WidgetSlot(9, 100)) }
         override fun setUpWidget(id: Int) {}
@@ -377,6 +379,54 @@ class ScreensTest {
         assertEquals(false, settings.frosted)
     }
 
+    /** The pictures for the Google Play listing, which can be at most twice as tall as wide. */
+    @Config(qualifiers = "w360dp-h640dp-480dpi")
+    @Test fun `store pictures`() {
+        fun picture(name: String) {
+            compose.waitForIdle()
+            shot("store-$name")
+        }
+        settings = settings.copy(favourites = settings.favourites.take(4))
+        chats = listOf(ana)
+        show()
+        picture("1-home")
+        compose.onNodeWithContentDescription("All apps by letter").performTouchInput {
+            down(Offset(centerX, height * 0.3f))
+            moveTo(Offset(centerX, height * 0.12f))
+        }
+        compose.mainClock.advanceTimeBy(250)
+        picture("2-letters")
+        compose.onNodeWithContentDescription("All apps by letter").performTouchInput { up() }
+        screen = Screen.HOME
+        backdrop = BackgroundStore.backdropOf(forest(), 60)
+        settings = settings.copy(background = Background.PICTURE, picture = "x.jpg", brightness = Brightness.LIGHT)
+        picture("3-frost")
+        settings = settings.copy(background = Background.PLAIN)
+        compose.onNodeWithContentDescription("Reply in Messages").performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage("build/shots/store-4-reply.png")
+    }
+
+    @Test fun `asks before reading notifications`() {
+        screen = Screen.SETTINGS
+        show()
+        compose.onNodeWithText("Privacy policy").performScrollTo().performClick()
+        assertEquals(listOf("privacy"), asked)
+        if (!BuildConfig.PREVIEWS) {
+            compose.onNodeWithText("Message previews").assertDoesNotExist()
+            return
+        }
+        compose.onNodeWithText("Message previews").performScrollTo().performClick()
+        compose.waitForIdle()
+        shot("consent")
+        compose.onNodeWithText("Not now").performClick()
+        assertEquals(listOf("privacy"), asked)
+        compose.onNodeWithText("Message previews").performScrollTo().performClick()
+        compose.onNodeWithText("Agree").performClick()
+        assertEquals(listOf("privacy", "agreed"), asked)
+        compose.onNodeWithText("Agree").assertDoesNotExist()
+    }
+
     @Test fun `frosted wallpaper`() {
         settings = settings.copy(background = Background.WALLPAPER, brightness = Brightness.LIGHT)
         screen = Screen.SETTINGS
@@ -387,7 +437,7 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Frost strength").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Get a real blur").performScrollTo().assertIsDisplayed()
         shot("wallpaper-milky-settings")
-        compose.onNodeWithText("Tarn ${BuildConfig.VERSION_NAME}").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("TarnView ${BuildConfig.VERSION_NAME}").performScrollTo().assertIsDisplayed()
         assertEquals(0, glass.covered!!.third)
         wallpaper = forest().asImageBitmap()
         screen = Screen.HOME
@@ -949,7 +999,7 @@ class LauncherActivityTest {
     @Test fun `starts and returns home`() {
         compose.onNodeWithContentDescription("Android settings").performClick()
         assertEquals(android.provider.Settings.ACTION_SETTINGS, shadowOf(compose.activity).nextStartedActivity.action)
-        compose.onNodeWithContentDescription("Tarn settings").performClick()
+        compose.onNodeWithContentDescription("TarnView settings").performClick()
         compose.onNodeWithText("Monochrome").assertIsDisplayed()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithContentDescription("Search apps").assertIsDisplayed()

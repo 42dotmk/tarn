@@ -1,4 +1,4 @@
-# Tarn
+# TarnView
 
 A minimal, one-handed home screen for Android. Your favourite apps sit within thumb reach, and
 every other app is one slide along the letter edge away. The letters show while you touch their side of the screen.
@@ -14,12 +14,15 @@ every other app is one slide along the letter edge away. The letters show while 
 - **Hold and drag** a favourite to move it.
 - **Message previews** under favourites, if you allow notification access (`previews` build only). Apps that
   allow it, such as most messengers, can be answered from there.
-- **Private.** The app has no internet permission.
+- **Private.** The app has no internet permission. See the [privacy policy](PRIVACY.md).
 
 ## Download
 
 Get the latest APK from [Releases](https://github.com/42dotmk/tarn/releases/latest), open it on an Android 8.0
 or newer phone and allow the install. Newer versions install over older ones and keep your settings.
+
+Up to 0.6.1 the app was called Tarn. TarnView installs beside it as a new app, so set it up again and then
+uninstall Tarn. Turn off Tarn's black and white phone first if you use it.
 
 ## Build
 
@@ -30,12 +33,19 @@ Needs JDK 17 or newer and the Android SDK (platform 37.1).
     ./gradlew test
 
 Play Protect blocks downloaded APKs that declare a notification listener, so the `standard` build has
-none.
+none. The `previews` build is also the one for Google Play.
 
 ## Release
 
 Raise `versionCode` and `versionName` in `app/build.gradle.kts` and push to `main`. Once the tests pass, GitHub
-Actions builds the `standard` APK and publishes it. The signing key is in the `TARN_KEYSTORE` secret (base64).
+Actions builds the `standard` APK and publishes it. The run also keeps the app bundle for Google Play.
+
+The signing key is in the `TARNVIEW_KEYSTORE` secret: the password on the first line, then the PKCS12 file in base64.
+To sign a build yourself, set `TARNVIEW_KEYSTORE_FILE` and `TARNVIEW_KEYSTORE_PASSWORD`, then run
+
+    ./gradlew :app:assembleStandardRelease :app:bundlePreviewsRelease
+
+The texts and pictures for the Google Play listing are in `store`.
 
 ## Layout
 

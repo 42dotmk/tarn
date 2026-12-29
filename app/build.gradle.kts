@@ -8,15 +8,25 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
-        applicationId = "app.tarn"
+        applicationId = "com.codechem.tarnview"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.6.1"
+        versionCode = 17
+        versionName = "0.7.0"
+    }
+
+    // Published builds are signed with the key these variables point at; see "Release" in the README.
+    // Without them the local debug key is used, which can't replace a published build.
+    val keystore = providers.environmentVariable("TARNVIEW_KEYSTORE_FILE").orNull
+    if (keystore != null) signingConfigs.create("published") {
+        storeFile = file(keystore)
+        storePassword = providers.environmentVariable("TARNVIEW_KEYSTORE_PASSWORD").get()
+        keyAlias = "tarnview"
+        keyPassword = storePassword
     }
 
     // Play Protect blocks downloaded APKs that declare a notification listener, so the
-    // standard build leaves it out. Install the previews build from a computer with adb.
+    // standard build leaves it out. The previews build goes to Google Play, or on a phone with adb.
     flavorDimensions += "notifications"
     productFlavors {
         create("standard") {
@@ -32,8 +42,7 @@ android {
 
     buildTypes {
         release {
-            // Signed with the local debug key so it installs directly. Replace before publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("published") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

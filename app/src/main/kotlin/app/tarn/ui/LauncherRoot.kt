@@ -44,6 +44,9 @@ interface LauncherHost : AppActions {
     fun searchWeb(query: String)
     fun makeDefaultHome()
     fun openPreviewAccess()
+    /** The user has read what Tarn does with notifications and wants it. */
+    fun agreeToPreviews()
+    fun openPrivacyPolicy()
     fun openAndroidSettings()
     fun turnPhoneGrey(on: Boolean)
     /** Grants the permission for that through Shizuku. */
@@ -186,6 +189,8 @@ fun LauncherRoot(
                 Screen.SEARCH -> SearchPane(state, host::open, openMenu, openReply, { host.close(listOf(it)) }, host::searchWeb, { onScreen(Screen.HOME) }, covered = menuFor != null || replyFor != null)
                 Screen.SETTINGS -> SettingsPane(
                     state, backdrop, isDefaultHome, previewsAllowed, host::change, host::makeDefaultHome, host::openPreviewAccess, host::choosePicture,
+                    onAgreeToPreviews = host::agreeToPreviews,
+                    onPrivacyPolicy = host::openPrivacyPolicy,
                     onFavourites = { onScreen(Screen.FAVOURITES) },
                     onWidgets = { onScreen(Screen.WIDGETS) },
                     onUnhide = host::toggleHidden,

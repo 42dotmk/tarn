@@ -1,6 +1,7 @@
 package app.tarn.data
 
 import androidx.annotation.Keep
+import app.tarn.BuildConfig
 import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
@@ -15,7 +16,7 @@ class TaskHelper : ITasks.Stub() {
     }
 
     override fun allowPhoneGrey() {
-        run("pm", "grant", "app.tarn", "android.permission.WRITE_SECURE_SETTINGS")
+        run("pm", "grant", BuildConfig.APPLICATION_ID, "android.permission.WRITE_SECURE_SETTINGS")
     }
 
     override fun destroy() = exitProcess(0)

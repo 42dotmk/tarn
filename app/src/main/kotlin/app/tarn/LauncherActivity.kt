@@ -215,6 +215,14 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
 
     override fun openPreviewAccess() = start(Intent(SystemSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
 
+    override fun agreeToPreviews() {
+        NotificationListener.agree(this)
+        refreshAccess()
+        if (!previewsAllowed) openPreviewAccess()
+    }
+
+    override fun openPrivacyPolicy() = start(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.privacy_url))))
+
     /**
      * Android never lets an app make itself the home app, so the first time Tarn opens it shows the
      * system's prompt. Before Android 10 there is none; there, pressing Home asks which app to use.
