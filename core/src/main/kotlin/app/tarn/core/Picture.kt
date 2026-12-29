@@ -46,20 +46,19 @@ fun blurPlan(percent: Int): BlurPlan {
 }
 
 /** The brightness of a picture on a coarse [side] by [side] grid, whatever the picture's [aspect] (width over height). */
-class GreyGrid(private val values: FloatArray, private val side: Int, private val aspect: Float) {
+class GreyGrid(private val values: FloatArray, private val side: Int, val aspect: Float) {
     /**
-     * The darkest and brightest areas between [from] and [to] across a screen that the picture fills,
-     * centred and cropped. The outermost [skip] share is ignored as specks too small to matter.
+     * The darkest and brightest areas between [from] and [to] across a screen that shows the picture
+     * as [framing] says. The outermost [skip] share is ignored as specks too small to matter.
      */
-    fun range(screenAspect: Float, from: Float = 0f, to: Float = 1f, skip: Float = 0.01f): Pair<Float, Float> {
-        val across = minOf(1f, screenAspect / aspect)
-        val down = minOf(1f, aspect / screenAspect)
-        fun cells(share: Float, start: Float, end: Float): IntRange {
-            val edge = (1 - share) / 2
+    fun range(screenAspect: Float, from: Float = 0f, to: Float = 1f, skip: Float = 0.01f, framing: Framing = Framing()): Pair<Float, Float> {
+        val frame = framing.frame(aspect, screenAspect)
+        val (start, end) = if (framing.mirror) 1 - to to 1 - from else from to to
+        fun cells(edge: Float, share: Float, start: Float, end: Float): IntRange {
             val first = ((edge + start * share) * side).toInt().coerceIn(0, side - 1)
             return first..((edge + end * share) * side).toInt().coerceIn(first, side - 1)
         }
-        val seen = cells(down, 0f, 1f).flatMap { y -> cells(across, from, to).map { x -> values[y * side + x] } }.sorted()
+        val seen = cells(frame.top, frame.height, 0f, 1f).flatMap { y -> cells(frame.left, frame.width, start, end).map { x -> values[y * side + x] } }.sorted()
         val ignored = (seen.size * skip).toInt()
         return seen[ignored] to seen[seen.lastIndex - ignored]
     }

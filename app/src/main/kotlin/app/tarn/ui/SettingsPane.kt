@@ -30,6 +30,16 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -47,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import app.tarn.BuildConfig
 import app.tarn.LauncherState
 import app.tarn.R
+import app.tarn.core.Framing
 import app.tarn.core.AppEntry
 import app.tarn.data.Backdrop
 import app.tarn.data.Background
@@ -143,19 +154,51 @@ private fun PercentRow(title: String, value: Int, range: IntRange, step: Int, on
     )
 }
 
-/** The home screen in miniature, since the settings themselves are frosted all over. */
+/** The home screen in miniature, since the settings themselves are shaded all over. Dragging it moves the picture. */
 @Composable
-private fun FrostPreview(settings: Settings, backdrop: Backdrop) {
+private fun PicturePreview(saved: Settings, backdrop: Backdrop, onMove: (Framing) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val screen = LocalWindowInfo.current.containerSize
+    val aspect = screen.width / screen.height.toFloat()
+    // While a finger moves the picture, only this preview follows it.
+    var draft by remember { mutableStateOf<Framing?>(null) }
+    val framing by rememberUpdatedState(saved.framing)
+    val move by rememberUpdatedState(onMove)
+    val settings = draft?.let { saved.copy(framing = it) } ?: saved
+    val description = stringResource(R.string.picture_preview)
+    val nudges = listOf(
+        stringResource(R.string.picture_left) to Offset(-0.1f, 0f),
+        stringResource(R.string.picture_right) to Offset(0.1f, 0f),
+        stringResource(R.string.picture_up) to Offset(0f, -0.1f),
+        stringResource(R.string.picture_down) to Offset(0f, 0.1f),
+    )
     Box(
         rowPadding
             .height(200.dp)
-            .aspectRatio(screen.width / screen.height.toFloat(), matchHeightConstraintsFirst = true)
+            .aspectRatio(aspect, matchHeightConstraintsFirst = true)
             .clip(MaterialTheme.shapes.medium)
-            .border(1.dp, colors.outline, MaterialTheme.shapes.medium),
+            .border(1.dp, colors.outline, MaterialTheme.shapes.medium)
+            .semantics {
+                contentDescription = description
+                customActions = nudges.map { (label, by) ->
+                    CustomAccessibilityAction(label) {
+                        move(framing.dragged(by.x, by.y, backdrop.greys.aspect, aspect))
+                        true
+                    }
+                }
+            }
+            .pointerInput(backdrop, aspect) {
+                fun finish() {
+                    draft?.let(move)
+                    draft = null
+                }
+                detectDragGestures(onDragStart = { draft = framing }, onDragEnd = ::finish, onDragCancel = ::finish) { change, amount ->
+                    change.consume()
+                    draft = (draft ?: framing).dragged(amount.x / size.width, amount.y / size.height, backdrop.greys.aspect, aspect)
+                }
+            },
     ) {
-        FrostedPicture(settings, backdrop, home = true)
+        BackdropLayer(settings, backdrop, home = true)
         // Stand-ins for the app names.
         Column(
             Modifier
@@ -236,15 +279,37 @@ fun SettingsPane(
             // The first time, the choice takes effect once a picture has been picked.
             if (choice == Background.PICTURE && s.picture == null) onChoosePicture() else onChange { it.copy(background = choice) }
         }
+        if (s.background == Background.PICTURE) {
+            fun frame(change: (Framing) -> Framing) = onChange { it.copy(framing = change(it.framing)) }
+            if (backdrop != null) {
+                PicturePreview(s, backdrop) { moved -> frame { it.copy(x = moved.x, y = moved.y) } }
+                Text(
+                    stringResource(R.string.picture_drag),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 28.dp),
+                )
+            }
+            PercentRow(stringResource(R.string.picture_zoom), s.framing.zoom, Framing.ZOOMS, 10) { value -> frame { it.copy(zoom = value) } }
+            ChoiceRow(
+                stringResource(R.string.picture_fit),
+                listOf(false to stringResource(R.string.picture_fill), true to stringResource(R.string.picture_stretch)),
+                s.framing.stretch,
+                body = stringResource(if (s.framing.stretch) R.string.picture_stretch_body else R.string.picture_fill_body),
+            ) { choice -> frame { it.copy(stretch = choice) } }
+            SwitchRow(stringResource(R.string.picture_mirror), stringResource(R.string.picture_mirror_body), s.framing.mirror) { on ->
+                frame { it.copy(mirror = on) }
+            }
+        }
         if (s.background != Background.PLAIN) {
             val blurs = s.background == Background.PICTURE || LocalWallpaperGlass.current.available
             SwitchRow(stringResource(R.string.frosted), stringResource(if (blurs) R.string.frosted_body else R.string.frosted_unavailable), s.frosted) { on ->
                 onChange { it.copy(frosted = on) }
             }
-            if (s.frosted && blurs) {
-                if (s.background == Background.PICTURE && backdrop != null) FrostPreview(s, backdrop)
+            if (s.frosted) {
                 PercentRow(stringResource(R.string.frost_width), s.frostWidth, FROST_WIDTHS, 5) { value -> onChange { it.copy(frostWidth = value) } }
-                PercentRow(stringResource(R.string.frost_blur), s.frostBlur, FROST_BLURS, 10) { value -> onChange { it.copy(frostBlur = value) } }
+                PercentRow(stringResource(R.string.frost_strength), s.frostBlur, FROST_BLURS, 10) { value -> onChange { it.copy(frostBlur = value) } }
+                if (!blurs) LinkRow(stringResource(R.string.frost_real), stringResource(R.string.frost_real_body), onChoosePicture)
             }
         }
         if (s.background == Background.PICTURE) {
@@ -292,6 +357,12 @@ fun SettingsPane(
                 TextButton({ onUnhide(app) }) { Text(stringResource(R.string.action_unhide)) }
             }
         }
+        Text(
+            stringResource(R.string.version, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+        )
     }
 }
 

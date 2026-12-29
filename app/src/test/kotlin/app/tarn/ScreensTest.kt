@@ -77,6 +77,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import app.tarn.core.AppEntry
+import app.tarn.core.Framing
 import app.tarn.core.reorderedAs
 import app.tarn.data.AppIcon
 import app.tarn.data.Backdrop
@@ -331,7 +332,7 @@ class ScreensTest {
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Frosted width").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(56f) }
         assertEquals(55, settings.frostWidth)
-        compose.onNodeWithContentDescription("Blur strength").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(33f) }
+        compose.onNodeWithContentDescription("Frost strength").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(33f) }
         assertEquals(30, settings.frostBlur)
         compose.waitForIdle()
         shot("frost-settings")
@@ -343,9 +344,24 @@ class ScreensTest {
         settings = settings.copy(background = Background.WALLPAPER, brightness = Brightness.LIGHT)
         screen = Screen.SETTINGS
         show()
-        compose.onNodeWithText("battery saver", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithContentDescription("Frosted width").assertDoesNotExist()
-        assertEquals(null, glass.covered)
+        // Without Android's blur the options are all still there, and the glass is milky.
+        compose.onNodeWithText("milky", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Frosted width").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Frost strength").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Get a real blur").performScrollTo().assertIsDisplayed()
+        shot("wallpaper-milky-settings")
+        compose.onNodeWithText("Tarn ${BuildConfig.VERSION_NAME}").performScrollTo().assertIsDisplayed()
+        assertEquals(0, glass.covered!!.third)
+        wallpaper = forest().asImageBitmap()
+        screen = Screen.HOME
+        compose.waitForIdle()
+        shot("wallpaper-milky-light")
+        settings = settings.copy(brightness = Brightness.DARK)
+        compose.waitForIdle()
+        shot("wallpaper-milky-dark")
+        settings = settings.copy(brightness = Brightness.LIGHT)
+        wallpaper = null
+        screen = Screen.SETTINGS
         glass.available = true
         compose.waitForIdle()
         assertEquals(Triple(0f, 1f, 90), glass.covered)
@@ -381,6 +397,39 @@ class ScreensTest {
         assertTrue(layers.keepBlurWithin(0.6f, 1f, 1000))
         assertEquals(Rect(600, 0, 1000, 2000), blur.bounds)
         assertEquals(false, own.keepBlurWithin(0f, 0.5f, 1000))
+    }
+
+    @Test fun `picture is moved, zoomed, stretched and mirrored`() {
+        backdrop = BackgroundStore.backdropOf(landscape(), 60)
+        settings = settings.copy(background = Background.PICTURE, picture = "x.jpg", frosted = false, brightness = Brightness.LIGHT)
+        show()
+        shot("framing-plain")
+        settings = settings.copy(framing = Framing(mirror = true))
+        compose.waitForIdle()
+        shot("framing-mirror")
+        settings = settings.copy(framing = Framing(stretch = true))
+        compose.waitForIdle()
+        shot("framing-stretch")
+        settings = settings.copy(framing = Framing(zoom = 200, x = 0.2f, y = 0.9f), frosted = true)
+        compose.waitForIdle()
+        shot("framing-zoom")
+        settings = settings.copy(framing = Framing())
+        screen = Screen.SETTINGS
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Preview of the home screen").performScrollTo().performTouchInput {
+            down(center)
+            moveBy(Offset(width * 0.3f, 0f))
+            moveBy(Offset(width * 0.3f, 0f))
+            up()
+        }
+        assertTrue(settings.framing.x < 0.5f)
+        compose.onNodeWithContentDescription("Zoom").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(152f) }
+        assertEquals(150, settings.framing.zoom)
+        compose.onNodeWithText("Mirror").performScrollTo().performClick()
+        assertTrue(settings.framing.mirror)
+        shot("framing-settings")
+        compose.onNodeWithText("Stretch").performScrollTo().performClick()
+        assertTrue(settings.framing.stretch)
     }
 
     @Test fun `picture backgrounds`() {
@@ -846,12 +895,12 @@ class SettingsStoreTest {
             toggleHidden("b")
             rename("c", " Camera roll ")
             update { it.copy(widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false) }
-            update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, frosted = false, frostWidth = 45, frostBlur = 20) }
+            update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20) }
             update { it.copy(palette = Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true) }
         }
         val restored = SettingsStore(context).settings.value
         assertEquals(
-            Settings(Palette.LAKE, frosted = false, frostWidth = 45, frostBlur = 20, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false),
+            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false),
             restored,
         )
     }

@@ -117,6 +117,26 @@ class PictureTest {
         assertTrue((10..100).all { blurPlan(it).side in 80..800 })
     }
 
+    @Test fun `a framed picture shows the right part`() {
+        // Twice as wide as the screen: half of it shows, in the middle unless moved.
+        assertEquals(Frame(0.25f, 0f, 0.5f, 1f), Framing().frame(1f, 0.5f))
+        assertEquals(Frame(0.5f, 0f, 0.5f, 1f), Framing(x = 1f).frame(1f, 0.5f))
+        assertEquals(Frame(0f, 0f, 1f, 1f), Framing(stretch = true).frame(1f, 0.5f))
+        assertEquals(Frame(0.375f, 0.25f, 0.25f, 0.5f), Framing(zoom = 200).frame(1f, 0.5f))
+        // The picture follows the finger, also when mirrored, and stops at its edges.
+        val start = Framing().frame(1f, 0.5f)
+        val right = Framing().dragged(0.2f, 0.2f, 1f, 0.5f)
+        assertEquals(start.left - 0.2f * start.width, right.frame(1f, 0.5f).left, 0.001f)
+        assertEquals(0.5f, right.y)
+        assertEquals(start.left + 0.2f * start.width, Framing(mirror = true).dragged(0.2f, 0f, 1f, 0.5f).frame(1f, 0.5f).left, 0.001f)
+        assertEquals(0f, Framing().dragged(5f, 0f, 1f, 0.5f).x)
+        // Brightness is read from what shows: black, grey, white and grey columns.
+        val columns = floatArrayOf(0f, 0.25f, 1f, 0.5f)
+        val grid = GreyGrid(FloatArray(16) { columns[it % 4] }, 4, aspect = 1f)
+        assertEquals(0f to 0f, grid.range(0.5f, 0f, 0.4f, skip = 0f, framing = Framing(x = 0f)))
+        assertEquals(1f to 1f, grid.range(0.5f, 0.1f, 0.4f, skip = 0f, framing = Framing(mirror = true)))
+    }
+
     @Test fun `range looks only at the part of the picture on that side of the screen`() {
         // Black, grey, white and grey columns; the picture is twice as wide as the screen, so the middle two show.
         val columns = floatArrayOf(0f, 0.25f, 1f, 0.5f)

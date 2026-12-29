@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.tarn.core.Framing
 import app.tarn.core.AppEntry
 import app.tarn.core.Section
 import app.tarn.core.buildSections
@@ -91,7 +92,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun usePicture(source: Uri, onFailure: () -> Unit) {
         viewModelScope.launch {
             val name = tarn.backgrounds.import(source) ?: return@launch onFailure()
-            tarn.settings.update { it.copy(background = Background.PICTURE, picture = name) }
+            tarn.settings.update { it.copy(background = Background.PICTURE, picture = name, framing = Framing()) }
             tarn.backgrounds.keepOnly(name)
         }
     }

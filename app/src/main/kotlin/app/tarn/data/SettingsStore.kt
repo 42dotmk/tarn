@@ -2,6 +2,7 @@ package app.tarn.data
 
 import android.content.Context
 import androidx.core.content.edit
+import app.tarn.core.Framing
 import app.tarn.core.movedBy
 import app.tarn.core.reorderedAs
 import app.tarn.core.toggled
@@ -33,6 +34,7 @@ data class Settings(
     /** File name of the chosen picture, kept while another background is showing. */
     val picture: String? = null,
     val pictureInGrey: Boolean = false,
+    val framing: Framing = Framing(),
     /** Frosted glass over the picture behind the clock and app names. */
     val frosted: Boolean = true,
     /** How much of the screen's width is frosted, in percent. */
@@ -102,6 +104,11 @@ class SettingsStore(context: Context) {
             .put("background", s.background.name)
             .putOpt("picture", s.picture)
             .put("pictureInGrey", s.pictureInGrey)
+            .put("pictureStretch", s.framing.stretch)
+            .put("pictureZoom", s.framing.zoom)
+            .put("pictureX", s.framing.x.toDouble())
+            .put("pictureY", s.framing.y.toDouble())
+            .put("pictureMirror", s.framing.mirror)
             .put("frosted", s.frosted)
             .put("frostWidth", s.frostWidth)
             .put("frostBlur", s.frostBlur)
@@ -127,6 +134,13 @@ class SettingsStore(context: Context) {
                     ?: if (json.optBoolean("showWallpaper")) Background.WALLPAPER else base.background,
                 picture = json.optString("picture").ifEmpty { null },
                 pictureInGrey = json.optBoolean("pictureInGrey", base.pictureInGrey),
+                framing = Framing(
+                    stretch = json.optBoolean("pictureStretch"),
+                    zoom = json.optInt("pictureZoom", 100).coerceIn(Framing.ZOOMS),
+                    x = json.optDouble("pictureX", 0.5).toFloat().coerceIn(0f, 1f),
+                    y = json.optDouble("pictureY", 0.5).toFloat().coerceIn(0f, 1f),
+                    mirror = json.optBoolean("pictureMirror"),
+                ),
                 frosted = json.optBoolean("frosted", base.frosted),
                 frostWidth = json.optInt("frostWidth", base.frostWidth).coerceIn(FROST_WIDTHS),
                 frostBlur = json.optInt("frostBlur", base.frostBlur).coerceIn(FROST_BLURS),

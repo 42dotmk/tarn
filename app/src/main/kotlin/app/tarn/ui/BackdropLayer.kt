@@ -2,7 +2,7 @@ package app.tarn.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -22,8 +23,9 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import app.tarn.core.scrimFor
 import app.tarn.data.Backdrop
 import app.tarn.data.Background
@@ -43,11 +45,11 @@ fun BackdropLayer(settings: Settings, backdrop: Backdrop?, home: Boolean) {
     when {
         picture != null && settings.frosted -> FrostedPicture(settings, picture, home)
         picture != null -> BoxWithConstraints(Modifier.fillMaxSize()) {
-            Picture(picture.image, settings.pictureInGrey)
-            val range = remember(picture, maxWidth, maxHeight) { picture.greys.range(maxWidth / maxHeight) }
+            Picture(picture.image, settings)
+            val range = remember(picture, maxWidth, maxHeight, settings.framing) { picture.greys.range(maxWidth / maxHeight, framing = settings.framing) }
             Shade(scrimOver(range), home)
         }
-        settings.background == Background.WALLPAPER && settings.frosted && LocalWallpaperGlass.current.available -> FrostedWallpaper(settings, home)
+        settings.background == Background.WALLPAPER && settings.frosted -> FrostedWallpaper(settings, home)
         // Apps can't read the phone's wallpaper, so assume it may hold both black and white.
         settings.background == Background.WALLPAPER -> Shade(scrimOver(0f to 1f), home)
         else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
@@ -66,32 +68,39 @@ private fun Shade(strength: Float, home: Boolean) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = alpha)))
 }
 
+/** The picture laid out as chosen. Small copies of it land in exactly the same place. */
 @Composable
-private fun Picture(image: ImageBitmap, grey: Boolean, modifier: Modifier = Modifier) = Image(
-    image,
-    contentDescription = null,
-    modifier = modifier.fillMaxSize(),
-    contentScale = ContentScale.Crop,
-    colorFilter = if (grey) InGrey else null,
-)
+private fun Picture(image: ImageBitmap, settings: Settings, modifier: Modifier = Modifier) = Canvas(modifier.fillMaxSize()) {
+    val shown = settings.framing.frame(image.width / image.height.toFloat(), size.width / size.height)
+    clipRect {
+        withTransform({
+            if (settings.framing.mirror) scale(-1f, 1f)
+            translate(-shown.left / shown.width * size.width, -shown.top / shown.height * size.height)
+            scale(size.width / shown.width / image.width, size.height / shown.height / image.height, Offset.Zero)
+        }) {
+            drawImage(image, colorFilter = if (settings.pictureInGrey) InGrey else null)
+        }
+    }
+}
 
 /**
  * The picture behind frosted glass, which melts into the sharp picture towards the letter edge.
  * Away from the home screen the glass slides over all of it, since there the text does too.
  */
 @Composable
-fun FrostedPicture(settings: Settings, picture: Backdrop, home: Boolean) = BoxWithConstraints(Modifier.fillMaxSize()) {
+private fun FrostedPicture(settings: Settings, picture: Backdrop, home: Boolean) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val ground = MaterialTheme.colorScheme.background
     val left = settings.railOnLeft
     val aspect = maxWidth / maxHeight
+    val framing = settings.framing
     val reach = settings.frostWidth / 100f
-    val covered = remember(picture, aspect, left, reach) {
-        if (left) picture.frostedGreys.range(aspect, 1 - reach, 1f) else picture.frostedGreys.range(aspect, 0f, reach)
+    val covered = remember(picture, aspect, left, reach, framing) {
+        if (left) picture.frostedGreys.range(aspect, 1 - reach, 1f, framing = framing) else picture.frostedGreys.range(aspect, 0f, reach, framing = framing)
     }
-    val clear = remember(picture, aspect, left, reach) {
-        if (left) picture.greys.range(aspect, 0f, 1 - reach, skip = 0.05f) else picture.greys.range(aspect, reach, 1f, skip = 0.05f)
+    val clear = remember(picture, aspect, left, reach, framing) {
+        if (left) picture.greys.range(aspect, 0f, 1 - reach, skip = 0.05f, framing = framing) else picture.greys.range(aspect, reach, 1f, skip = 0.05f, framing = framing)
     }
-    val everywhere = remember(picture, aspect) { picture.frostedGreys.range(aspect) }
+    val everywhere = remember(picture, aspect, framing) { picture.frostedGreys.range(aspect, framing = framing) }
 
     // Usually only the letters and icons sit on the clear part, so it can stay brighter. Once the frost
     // is too narrow for the app names, they sit there too and need the full contrast.
@@ -106,10 +115,10 @@ fun FrostedPicture(settings: Settings, picture: Backdrop, home: Boolean) = BoxWi
     val middle = edge + (everything - edge) * slide
     val shade = frostShade + (fullShade - frostShade) * slide
 
-    Picture(picture.image, settings.pictureInGrey)
+    Picture(picture.image, settings)
     Picture(
         picture.frosted,
-        settings.pictureInGrey,
+        settings,
         Modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
@@ -120,7 +129,10 @@ fun FrostedPicture(settings: Settings, picture: Backdrop, home: Boolean) = BoxWi
     Box(Modifier.fillMaxSize().background(fade(middle, left) { ground.copy(alpha = clearShade + (shade - clearShade) * it) }))
 }
 
-/** The same for the phone's wallpaper. Android draws this blur, and it ends in a line instead of a fade. */
+/**
+ * The same for the phone's wallpaper. Android draws this blur, and it ends in a line instead of a fade.
+ * Where Android won't blur, the glass is milky instead: a denser shade that hides the detail behind it.
+ */
 @Composable
 private fun FrostedWallpaper(settings: Settings, home: Boolean) {
     val glass = LocalWallpaperGlass.current
@@ -133,8 +145,10 @@ private fun FrostedWallpaper(settings: Settings, home: Boolean) {
     fun around(margin: Float) = (darkest - margin).coerceAtLeast(0f) to (brightest + margin).coerceAtMost(1f)
     val names = ((0.7f - reach) / 0.2f).coerceIn(0f, 1f)
     val clearShade = scrimOver(around(0.25f), least = 0f, wanted = 3.0 + 2.0 * names)
-    val frostShade = scrimOver(around(0.1f), least = 0.15f)
-    val fullShade = maxOf(frostShade, 0.6f)
+    val blurs = glass.available
+    val milk = 0.45f + 0.005f * settings.frostBlur
+    val frostShade = scrimOver(around(if (blurs) 0.1f else 0.25f), least = if (blurs) 0.15f else milk)
+    val fullShade = maxOf(frostShade, if (blurs) 0.6f else 0.88f)
 
     val slide by animateFloatAsState(if (home) 0f else 1f, tween(260), label = "frost")
     val end = reach + (1 - reach) * slide
@@ -143,7 +157,7 @@ private fun FrostedWallpaper(settings: Settings, home: Boolean) {
     val shade = frostShade + (fullShade - frostShade) * slide
 
     // Android advises against a radius above 150 pixels.
-    val radius = settings.frostBlur * 3 / 2
+    val radius = if (blurs) settings.frostBlur * 3 / 2 else 0
     SideEffect { if (left) glass.cover(1 - end, 1f, radius) else glass.cover(0f, end, radius) }
     DisposableEffect(glass) { onDispose { glass.cover(0f, 1f, 0) } }
 
