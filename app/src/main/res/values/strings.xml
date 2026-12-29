@@ -14,7 +14,7 @@
     <string name="next_alarm">Alarm %1$s</string>
 
     <string name="home_empty_title">Nothing here yet</string>
-    <string name="home_empty_body">Pick the few apps you open every day. The rest stay one slide away on the edge.</string>
+    <string name="home_empty_body">Pick the few apps you open every day. Touch the side of the screen and slide to reach the rest.</string>
     <string name="choose_favourites">Choose favourites</string>
 
     <string name="search_none">No app matches “%1$s”</string>
@@ -64,7 +64,8 @@
     <string name="background_picture_body">Your own picture, dimmed just enough to keep names readable.</string>
     <string name="background_wallpaper_body">The phone’s wallpaper, dimmed to keep names readable.</string>
     <string name="frosted">Frosted glass</string>
-    <string name="frosted_body">Blur the picture behind your apps and keep it sharp at the letter edge.</string>
+    <string name="frosted_body">Blur what’s behind your apps and keep it sharp at the letter edge.</string>
+    <string name="frosted_unavailable">Your phone isn’t blurring the wallpaper right now. It needs Android 12 or newer, and battery saver turns it off. Picture works on any phone.</string>
     <string name="frost_width">Frosted width</string>
     <string name="frost_blur">Blur strength</string>
     <string name="picture_grey">Black and white picture</string>

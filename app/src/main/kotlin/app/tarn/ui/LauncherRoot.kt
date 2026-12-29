@@ -1,6 +1,7 @@
 package app.tarn.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -16,17 +17,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.tarn.LauncherState
 import app.tarn.Screen
 import app.tarn.core.AppEntry
+import app.tarn.core.railIndexAt
 import app.tarn.data.Backdrop
+import app.tarn.data.Background
 import app.tarn.data.Conversation
 import app.tarn.data.Settings
 import app.tarn.data.WidgetOffer
+import kotlinx.coroutines.delay
 
 /** Everything the screens ask of the activity. */
 interface LauncherHost : AppActions {
@@ -76,47 +84,93 @@ fun LauncherRoot(
         editingWidget = null
     }
     LaunchedEffect(screen) { if (screen != Screen.HOME) editingWidget = null }
+
+    // The home screen only shows the letters around a touch on their side.
+    var touchingSide by remember { mutableStateOf(false) }
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(screen, touchingSide, revealed) {
+        if (screen != Screen.HOME) revealed = false
+        if (revealed && !touchingSide) {
+            delay(REVEAL_MILLIS)
+            revealed = false
+        }
+    }
+    val keepers = remember { TouchKeepers() }
+    var area by remember { mutableStateOf<LayoutCoordinates?>(null) }
     BackHandler {
         editingWidget = null
         onScreen(if (screen == Screen.FAVOURITES || screen == Screen.WIDGETS) Screen.SETTINGS else Screen.HOME)
     }
 
-    CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
+    CompositionLocalProvider(LocalContentColor provides colors.onBackground, LocalTouchKeepers provides keepers) {
         BackdropLayer(state.settings, backdrop, home = screen == Screen.HOME && letter == null)
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding()) {
+            val fullHeight = with(LocalDensity.current) { maxHeight.toPx() }
+            val onLeft by rememberUpdatedState(state.settings.railOnLeft)
+            val current by rememberUpdatedState(screen)
+            val goTo by rememberUpdatedState(onScreen)
+            val sections by rememberUpdatedState(state.sections)
+            val height by rememberUpdatedState(fullHeight)
             when (screen) {
                 Screen.HOME, Screen.APPS -> {
                     val railHeight = maxHeight * 0.66f
                     val railTop = maxHeight - railHeight - 16.dp
-                    if (screen == Screen.HOME) {
-                        HomePane(
-                            state, clock, host::open, openMenu, openReply, host::reorderFavourites, host::openClock, host::openCalendar,
-                            editingWidget = editingWidget,
-                            onEditWidget = { editingWidget = it },
-                            host = host,
-                            onSearch = { onScreen(Screen.SEARCH) },
-                            onSettings = { onScreen(Screen.SETTINGS) },
-                            onChooseFavourites = { onScreen(Screen.FAVOURITES) },
-                        )
-                    } else {
-                        AppsPane(state, letter, railTop, railHeight, host::open, openMenu, openReply)
-                    }
-                    DepthRail(
-                        sections = state.sections,
-                        selected = letter,
-                        onLeft = state.settings.railOnLeft,
-                        onSelect = {
-                            letter = it
-                            onScreen(Screen.APPS)
+                    val gap = with(LocalDensity.current) { 16.dp.toPx() }
+                    val railPixels = with(LocalDensity.current) { RailWidth.toPx() }
+                    val reveal = Modifier.fillMaxSize().onGloballyPositioned { area = it }.revealGesture(
+                        starts = { at, width ->
+                            val inwards = if (onLeft) at.x else width - at.x
+                            // Letters that already show take their own touches, so a tap on one opens it.
+                            val onLetters = revealed && inwards <= railPixels && at.y in height * 0.34f - gap..height - gap
+                            current == Screen.HOME && sections.isNotEmpty() && editingWidget == null &&
+                                inwards <= width * REVEAL_SHARE && !onLetters && !keepers.holds(at, area)
                         },
-                        onRelease = { letter = null },
-                        onOpenAll = { onScreen(Screen.APPS) },
-                        halo = colors.background.takeIf { backdrop != null },
-                        modifier = Modifier
-                            .align(if (state.settings.railOnLeft) AbsoluteAlignment.TopLeft else AbsoluteAlignment.TopRight)
-                            .offset(y = railTop)
-                            .height(railHeight),
+                        onDown = {
+                            touchingSide = true
+                            revealed = true
+                        },
+                        onSlide = { y ->
+                            val railHeightNow = height * 0.66f
+                            letter = railIndexAt(y - (height - railHeightNow - gap), railHeightNow, sections.size)
+                            goTo(Screen.APPS)
+                        },
+                        onEnd = {
+                            touchingSide = false
+                            letter = null
+                        },
                     )
+                    Box(reveal) {
+                        if (screen == Screen.HOME) {
+                            HomePane(
+                                state, clock, host::open, openMenu, openReply, host::reorderFavourites, host::openClock, host::openCalendar,
+                                editingWidget = editingWidget,
+                                onEditWidget = { editingWidget = it },
+                                host = host,
+                                onSearch = { onScreen(Screen.SEARCH) },
+                                onSettings = { onScreen(Screen.SETTINGS) },
+                                onChooseFavourites = { onScreen(Screen.FAVOURITES) },
+                            )
+                        } else {
+                            AppsPane(state, letter, railTop, railHeight, host::open, openMenu, openReply)
+                        }
+                        DepthRail(
+                            sections = state.sections,
+                            selected = letter,
+                            onLeft = state.settings.railOnLeft,
+                            onSelect = {
+                                letter = it
+                                onScreen(Screen.APPS)
+                            },
+                            onRelease = { letter = null },
+                            onOpenAll = { onScreen(Screen.APPS) },
+                            halo = colors.background.takeIf { state.settings.background != Background.PLAIN },
+                            shown = screen == Screen.APPS || revealed,
+                            modifier = Modifier
+                                .align(if (state.settings.railOnLeft) AbsoluteAlignment.TopLeft else AbsoluteAlignment.TopRight)
+                                .offset(y = railTop)
+                                .height(railHeight),
+                        )
+                    }
                 }
                 Screen.SEARCH -> SearchPane(state, host::open, openMenu, openReply, host::searchWeb, { onScreen(Screen.HOME) }, covered = menuFor != null || replyFor != null)
                 Screen.SETTINGS -> SettingsPane(

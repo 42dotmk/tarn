@@ -153,7 +153,7 @@ fun HomePane(
                     if (settings.widgets.isNotEmpty()) {
                         WidgetStack(
                             settings, editingWidget, onEditWidget, host,
-                            Modifier.padding(start = 24.dp, bottom = 24.dp).onGloballyPositioned { widgetArea = it },
+                            Modifier.padding(start = 24.dp, bottom = 24.dp).onGloballyPositioned { widgetArea = it }.keepsTouches(),
                         )
                     }
                 }
@@ -165,7 +165,7 @@ fun HomePane(
                     ) {
                         Text(stringResource(R.string.home_empty_title), style = type.headlineSmall, color = colors.onBackground)
                         Text(stringResource(R.string.home_empty_body), style = type.bodyLarge, color = colors.onSurfaceVariant)
-                        Button(onChooseFavourites, Modifier.padding(top = 6.dp)) {
+                        Button(onChooseFavourites, Modifier.padding(top = 6.dp).keepsTouches()) {
                             Text(stringResource(R.string.choose_favourites), style = type.labelLarge)
                         }
                     }
@@ -175,7 +175,7 @@ fun HomePane(
 
         // Next to the letter edge, on the side the thumb is.
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp).keepsTouches(),
             horizontalArrangement = if (settings.railOnLeft) Arrangement.Absolute.Left else Arrangement.Absolute.Right,
         ) {
             IconButton(onSearch) {
@@ -198,7 +198,7 @@ private fun ClockHeader(clock: ClockFace, onClock: () -> Unit, onDate: () -> Uni
     Column(Modifier.padding(start = 24.dp, top = 36.dp, bottom = 24.dp)) {
         // A gap stands in for the colon; screen readers still get the time as it is normally written.
         Row(
-            Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClock)
+            Modifier.keepsTouches().clip(MaterialTheme.shapes.large).clickable(onClick = onClock)
                 .clearAndSetSemantics { contentDescription = clock.time },
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -207,7 +207,7 @@ private fun ClockHeader(clock: ClockFace, onClock: () -> Unit, onDate: () -> Uni
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(start = 4.dp)) {
-            Text(clock.date, style = type.labelLarge, color = colors.onBackground, modifier = Modifier.clickable(onClick = onDate))
+            Text(clock.date, style = type.labelLarge, color = colors.onBackground, modifier = Modifier.keepsTouches().clickable(onClick = onDate))
             clock.alarm?.let {
                 Text(stringResource(R.string.next_alarm, it), style = type.labelLarge, color = colors.onSurfaceVariant)
             }

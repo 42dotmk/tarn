@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Tarn" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <!-- Android only blurs what lies behind translucent windows. One that shows the wallpaper
+             still counts as covering the apps below it. -->
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
+</resources>

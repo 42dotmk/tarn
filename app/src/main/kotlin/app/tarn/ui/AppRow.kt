@@ -150,7 +150,7 @@ fun AppRow(
             }
         }
         if (preview?.canReply == true) {
-            IconButton(onReply) {
+            IconButton(onReply, Modifier.keepsTouches()) {
                 Icon(painterResource(R.drawable.ic_reply), stringResource(R.string.reply_to, app.label), tint = colors.onSurfaceVariant)
             }
         }

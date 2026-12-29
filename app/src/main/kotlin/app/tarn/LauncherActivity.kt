@@ -39,7 +39,9 @@ import app.tarn.ui.IconSource
 import app.tarn.ui.LauncherHost
 import app.tarn.ui.LauncherRoot
 import app.tarn.ui.LocalIcons
+import app.tarn.ui.LocalWallpaperGlass
 import app.tarn.ui.LocalWidgets
+import app.tarn.ui.WindowGlass
 import app.tarn.ui.isDark
 import app.tarn.ui.rememberClock
 
@@ -58,6 +60,7 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
     }
 
     private val widgets by lazy { WidgetBoard(this) }
+    private val glass by lazy { WindowGlass(this) }
     private val askToBind = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) setUpNewWidget() else dropNewWidget()
     }
@@ -80,7 +83,7 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                 enableEdgeToEdge(bars, bars)
             }
-            CompositionLocalProvider(LocalIcons provides iconSource, LocalWidgets provides widgets) {
+            CompositionLocalProvider(LocalIcons provides iconSource, LocalWidgets provides widgets, LocalWallpaperGlass provides glass) {
                 LauncherRoot(state, screen, rememberClock(), backdrop, isDefaultHome, previewsAllowed, homePresses, this) { model.screen.value = it }
             }
         }
@@ -89,11 +92,13 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
     override fun onStart() {
         super.onStart()
         widgets.start()
+        glass.start()
     }
 
     override fun onStop() {
         super.onStop()
         widgets.stop()
+        glass.stop()
     }
 
     override fun onResume() {

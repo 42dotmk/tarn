@@ -1,7 +1,7 @@
 # Tarn
 
 A minimal, one-handed home screen for Android. Your favourite apps sit within thumb reach, and
-every other app is one slide along the letter edge away.
+every other app is one slide along the letter edge away. The letters show while you touch their side of the screen.
 
 - **Letter edge.** Slide a finger along it and that letter's apps open beside your thumb.
 - **Monochrome by default.** Black, white and greys, icons included. A colour theme, Lake, is in Settings.

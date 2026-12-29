@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -57,6 +58,8 @@ fun DepthRail(
     modifier: Modifier = Modifier,
     /** Drawn around the letters where a picture shows behind them. */
     halo: Color? = null,
+    /** Hidden letters still take screen reader actions. */
+    shown: Boolean = true,
 ) {
     if (sections.isEmpty()) return
     val colors = MaterialTheme.colorScheme
@@ -69,6 +72,7 @@ fun DepthRail(
     val openLabel = stringResource(R.string.rail_open)
 
     val active by animateFloatAsState(if (selected != null) 1f else 0f, tween(160), label = "rail")
+    val visible by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 120 else 300), label = "letters")
     val ripple = remember { Animatable(1f) }
     LaunchedEffect(selected) {
         if (selected != null) {
@@ -84,6 +88,7 @@ fun DepthRail(
         modifier
             .width(RailWidth)
             .fillMaxHeight()
+            .graphicsLayer { alpha = visible }
             .systemGestureExclusion()
             .semantics {
                 contentDescription = description

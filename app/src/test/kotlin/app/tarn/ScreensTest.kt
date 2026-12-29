@@ -27,6 +27,18 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
+import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.LayerDrawable
+import app.tarn.ui.LocalWallpaperGlass
+import app.tarn.ui.WallpaperGlass
+import app.tarn.ui.keepBlurWithin
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -217,9 +229,21 @@ class ScreensTest {
         NotificationListener.previewKey("p.messages", 0) to Preview("Ana", "Are we still on for six?", chats),
     )
 
+    private val glass = object : WallpaperGlass {
+        override var available by mutableStateOf(false)
+        override val greys = 0.55f to 0.8f
+        var covered: Triple<Float, Float, Int>? = null
+        override fun cover(from: Float, to: Float, radius: Int) {
+            covered = Triple(from, to, radius)
+        }
+    }
+
+    private var wallpaper by mutableStateOf<ImageBitmap?>(null)
+
     private fun show() = compose.setContent {
         root = LocalView.current
-        CompositionLocalProvider(LocalIcons provides icons, LocalWidgets provides widgets) {
+        wallpaper?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        CompositionLocalProvider(LocalIcons provides icons, LocalWidgets provides widgets, LocalWallpaperGlass provides glass) {
             LauncherRoot(
                 launcherState(apps, settings, previews, Locale.ENGLISH), screen,
                 ClockFace("17:42", "Monday 28 December", "07:15"), backdrop, false, false, 0, host,
@@ -315,6 +339,50 @@ class ScreensTest {
         assertEquals(false, settings.frosted)
     }
 
+    @Test fun `frosted wallpaper`() {
+        settings = settings.copy(background = Background.WALLPAPER, brightness = Brightness.LIGHT)
+        screen = Screen.SETTINGS
+        show()
+        compose.onNodeWithText("battery saver", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Frosted width").assertDoesNotExist()
+        assertEquals(null, glass.covered)
+        glass.available = true
+        compose.waitForIdle()
+        assertEquals(Triple(0f, 1f, 90), glass.covered)
+        compose.onNodeWithContentDescription("Frosted width").performScrollTo().assertIsDisplayed()
+        shot("wallpaper-frost-settings")
+        wallpaper = forest().asImageBitmap()
+        screen = Screen.HOME
+        compose.waitForIdle()
+        assertEquals(0.7f, glass.covered!!.second, 0.001f)
+        shot("wallpaper-frost-home")
+        settings = settings.copy(brightness = Brightness.DARK)
+        compose.waitForIdle()
+        shot("wallpaper-frost-dark")
+        settings = settings.copy(railOnLeft = true, frostWidth = 40, frostBlur = 100)
+        compose.waitForIdle()
+        assertEquals(0.6f, glass.covered!!.first, 0.001f)
+        assertEquals(150, glass.covered!!.third)
+        settings = settings.copy(frosted = false)
+        compose.waitForIdle()
+        assertEquals(0, glass.covered!!.third)
+    }
+
+    @Test fun `only the blurred layer is narrowed`() {
+        val blur = ColorDrawable(1)
+        val own = ColorDrawable(2)
+        val layers = LayerDrawable(arrayOf(blur, own))
+        val background = InsetDrawable(layers, 0, 0, 0, 0)
+        background.setBounds(0, 0, 1000, 2000)
+        assertTrue(background.keepBlurWithin(0f, 0.7f, 1000))
+        assertEquals(Rect(0, 0, 700, 2000), blur.bounds)
+        assertEquals(Rect(0, 0, 1000, 2000), own.bounds)
+        assertEquals(false, background.keepBlurWithin(0f, 0.7f, 1000))
+        assertTrue(layers.keepBlurWithin(0.6f, 1f, 1000))
+        assertEquals(Rect(600, 0, 1000, 2000), blur.bounds)
+        assertEquals(false, own.keepBlurWithin(0f, 0.5f, 1000))
+    }
+
     @Test fun `picture backgrounds`() {
         backdrop = BackgroundStore.backdropOf(landscape(), 60)
         settings = settings.copy(background = Background.PICTURE, picture = "x.jpg", frosted = false)
@@ -389,9 +457,59 @@ class ScreensTest {
         assertEquals(Screen.APPS, screen)
     }
 
+    @Test fun `letters show only around a touch on their side`() {
+        show()
+        shot("letters-hidden")
+        compose.mainClock.autoAdvance = false
+        val row = compose.onNodeWithText("Camera")
+        fun tapAt(share: Float) {
+            compose.onRoot().performTouchInput { click(Offset(width * share, row.fetchSemanticsNode().boundsInRoot.center.y)) }
+            compose.mainClock.advanceTimeBy(400)
+        }
+        // On the letters' side a tap brings them up, even over an app's row, and opens nothing.
+        tapAt(0.75f)
+        assertEquals(emptyList<String>(), opened)
+        assertEquals(Screen.HOME, screen)
+        shot("letters-shown")
+        // Once they show, a tap on one opens it.
+        compose.onRoot().performTouchInput { down(Offset(width * 0.97f, height * 0.7f)) }
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals(Screen.APPS, screen)
+        compose.onRoot().performTouchInput { up() }
+        // Hidden again after a while, so the same place only brings them up.
+        screen = Screen.HOME
+        compose.mainClock.advanceTimeBy(4000)
+        tapAt(0.97f)
+        assertEquals(Screen.HOME, screen)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(4000)
+        compose.waitForIdle()
+        shot("letters-gone")
+        // The rest of the screen works as before.
+        tapAt(0.6f)
+        assertEquals(listOf("Camera"), opened)
+        // With the letters on the left, so is the part that brings them up.
+        settings = settings.copy(railOnLeft = true)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(100)
+        compose.waitForIdle()
+        shot("letters-left")
+        tapAt(0.25f)
+        assertEquals(1, opened.size)
+        tapAt(0.75f)
+        assertEquals(2, opened.size)
+        // Buttons there keep working.
+        compose.onNodeWithContentDescription("Search apps").performClick()
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals(Screen.SEARCH, screen)
+    }
+
     @Test fun `last letter opens next to the thumb`() {
         show()
-        compose.onNodeWithContentDescription("All apps by letter").performTouchInput { down(center.copy(y = height * 0.99f)) }
+        compose.onNodeWithContentDescription("All apps by letter").performTouchInput {
+            down(center.copy(y = height * 0.9f))
+            moveTo(center.copy(y = height * 0.99f))
+        }
         compose.onNodeWithText("2048").assertIsDisplayed()
     }
 

@@ -236,15 +236,18 @@ fun SettingsPane(
             // The first time, the choice takes effect once a picture has been picked.
             if (choice == Background.PICTURE && s.picture == null) onChoosePicture() else onChange { it.copy(background = choice) }
         }
-        if (s.background == Background.PICTURE) {
-            SwitchRow(stringResource(R.string.frosted), stringResource(R.string.frosted_body), s.frosted) { on ->
+        if (s.background != Background.PLAIN) {
+            val blurs = s.background == Background.PICTURE || LocalWallpaperGlass.current.available
+            SwitchRow(stringResource(R.string.frosted), stringResource(if (blurs) R.string.frosted_body else R.string.frosted_unavailable), s.frosted) { on ->
                 onChange { it.copy(frosted = on) }
             }
-            if (s.frosted) {
-                if (backdrop != null) FrostPreview(s, backdrop)
+            if (s.frosted && blurs) {
+                if (s.background == Background.PICTURE && backdrop != null) FrostPreview(s, backdrop)
                 PercentRow(stringResource(R.string.frost_width), s.frostWidth, FROST_WIDTHS, 5) { value -> onChange { it.copy(frostWidth = value) } }
                 PercentRow(stringResource(R.string.frost_blur), s.frostBlur, FROST_BLURS, 10) { value -> onChange { it.copy(frostBlur = value) } }
             }
+        }
+        if (s.background == Background.PICTURE) {
             SwitchRow(stringResource(R.string.picture_grey), stringResource(R.string.picture_grey_body), s.pictureInGrey) { on ->
                 onChange { it.copy(pictureInGrey = on) }
             }

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -29,7 +31,7 @@ import app.tarn.data.Settings
 
 private val InGrey = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
-private val Color.grey: Float get() = 0.2126f * red + 0.7152f * green + 0.0722f * blue
+internal val Color.grey: Float get() = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
 /** The edge of the frost is a fade this wide, as a share of the screen. */
 private const val FADE = 0.3f
@@ -45,6 +47,7 @@ fun BackdropLayer(settings: Settings, backdrop: Backdrop?, home: Boolean) {
             val range = remember(picture, maxWidth, maxHeight) { picture.greys.range(maxWidth / maxHeight) }
             Shade(scrimOver(range), home)
         }
+        settings.background == Background.WALLPAPER && settings.frosted && LocalWallpaperGlass.current.available -> FrostedWallpaper(settings, home)
         // Apps can't read the phone's wallpaper, so assume it may hold both black and white.
         settings.background == Background.WALLPAPER -> Shade(scrimOver(0f to 1f), home)
         else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
@@ -115,6 +118,40 @@ fun FrostedPicture(settings: Settings, picture: Backdrop, home: Boolean) = BoxWi
             },
     )
     Box(Modifier.fillMaxSize().background(fade(middle, left) { ground.copy(alpha = clearShade + (shade - clearShade) * it) }))
+}
+
+/** The same for the phone's wallpaper. Android draws this blur, and it ends in a line instead of a fade. */
+@Composable
+private fun FrostedWallpaper(settings: Settings, home: Boolean) {
+    val glass = LocalWallpaperGlass.current
+    val ground = MaterialTheme.colorScheme.background
+    val left = settings.railOnLeft
+    val reach = settings.frostWidth / 100f
+
+    // Only the main colours are known. The blur evens out the rest, but the sharp part can stray further.
+    val (darkest, brightest) = glass.greys
+    fun around(margin: Float) = (darkest - margin).coerceAtLeast(0f) to (brightest + margin).coerceAtMost(1f)
+    val names = ((0.7f - reach) / 0.2f).coerceIn(0f, 1f)
+    val clearShade = scrimOver(around(0.25f), least = 0f, wanted = 3.0 + 2.0 * names)
+    val frostShade = scrimOver(around(0.1f), least = 0.15f)
+    val fullShade = maxOf(frostShade, 0.6f)
+
+    val slide by animateFloatAsState(if (home) 0f else 1f, tween(260), label = "frost")
+    val end = reach + (1 - reach) * slide
+    val everything = 1 + FADE / 2
+    val edge = if (settings.frostWidth >= 100) everything else reach
+    val shade = frostShade + (fullShade - frostShade) * slide
+
+    // Android advises against a radius above 150 pixels.
+    val radius = settings.frostBlur * 3 / 2
+    SideEffect { if (left) glass.cover(1 - end, 1f, radius) else glass.cover(0f, end, radius) }
+    DisposableEffect(glass) { onDispose { glass.cover(0f, 1f, 0) } }
+
+    Box(
+        Modifier.fillMaxSize().background(
+            fade(edge + (everything - edge) * slide, left) { ground.copy(alpha = clearShade + (shade - clearShade) * it) },
+        ),
+    )
 }
 
 /** A brush across the screen from full frost (1) to none (0) around [middle], eased so that no edge shows. */
