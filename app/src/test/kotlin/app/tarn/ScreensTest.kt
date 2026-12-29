@@ -101,6 +101,10 @@ import app.tarn.data.sendReply
 import app.tarn.data.NotificationListener
 import app.tarn.data.Palette
 import app.tarn.data.Preview
+import app.tarn.data.Helper
+import app.tarn.data.ITasks
+import app.tarn.data.OpenApp
+import app.tarn.data.OpenApps
 import app.tarn.data.PhoneGrey
 import app.tarn.data.Settings
 import app.tarn.data.SettingsStore
@@ -157,6 +161,10 @@ class ScreensTest {
     private val opened = mutableListOf<String>()
     private var greyAllowed by mutableStateOf(false)
     private var greyChecks = 0
+    private val asked = mutableListOf<String>()
+    private val closed = mutableListOf<List<String>>()
+    private var openNow by mutableStateOf(emptySet<OpenApp>())
+    private var helper by mutableStateOf(Helper.READY)
 
     private val host = object : LauncherHost {
         override fun open(app: AppEntry) { opened += app.label }
@@ -178,6 +186,10 @@ class ScreensTest {
         override fun openShortcut(app: AppEntry, shortcut: ShortcutInfo) {}
         override fun turnPhoneGrey(on: Boolean) = change { it.copy(greyPhone = on) }
         override fun checkGreyAccess() { greyChecks++ }
+        override fun allowPhoneGrey() { asked += "grey" }
+        override fun showOpenApps(on: Boolean) = change { it.copy(openApps = on) }
+        override fun setUpOpenApps() { asked += "set up" }
+        override fun close(apps: List<AppEntry>) { closed += apps.map { it.label } }
         override fun toggleInColour(app: AppEntry) = change { it.copy(inColour = it.inColour + app.key) }
         override fun toggleFavourite(app: AppEntry) = change { it.copy(favourites = it.favourites - app.key) }
         override fun toggleHidden(app: AppEntry) = change { it.copy(hidden = it.hidden + app.key) }
@@ -263,7 +275,7 @@ class ScreensTest {
         wallpaper?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         CompositionLocalProvider(LocalIcons provides icons, LocalWidgets provides widgets, LocalWallpaperGlass provides glass) {
             LauncherRoot(
-                launcherState(apps, settings, previews, Locale.ENGLISH), screen,
+                launcherState(apps, settings, previews, Locale.ENGLISH, openNow, helper), screen,
                 ClockFace("17:42", "Monday 28 December", "07:15"), backdrop, false, false, 0, host, greyAllowed,
             ) { screen = it }
         }
@@ -462,6 +474,11 @@ class ScreensTest {
         show()
         compose.onNodeWithText("Black and white phone").performScrollTo().performClick()
         compose.mainClock.advanceTimeBy(1500)
+        // Shizuku can do the set-up on the phone. Without it, a computer has to.
+        compose.onNodeWithText("Set up with Shizuku").performScrollTo().performClick()
+        assertEquals(listOf("grey"), asked)
+        helper = Helper.MISSING
+        compose.waitForIdle()
         compose.onNodeWithText(PhoneGrey.COMMAND).performScrollTo()
         shot("grey-setup")
         assertTrue(greyChecks > 0)
@@ -478,6 +495,59 @@ class ScreensTest {
         compose.waitForIdle()
         compose.onNodeWithText("Apps in colour").performScrollTo()
         shot("grey-settings")
+    }
+
+    @Test fun `open apps have a dot and swiping right closes them`() {
+        settings = settings.copy(openApps = true)
+        openNow = setOf(OpenApp("p.camera", 0), OpenApp("p.music", 0), OpenApp("p.maps", 0))
+        show()
+        shot("open-dots")
+        fun pull(name: String, share: Float) = compose.onNodeWithText(name).performTouchInput {
+            down(centerLeft)
+            repeat(10) { moveBy(Offset(1078f * share / 10, 0f)) }
+        }
+        pull("Camera", 0.45f)
+        compose.waitForIdle()
+        shot("open-swipe")
+        compose.onNodeWithText("Camera").performTouchInput { up() }
+        assertEquals(listOf(listOf("Camera")), closed)
+        // A short pull, or one on an app that isn't open, closes nothing. None of this opens an app.
+        pull("Music", 0.15f)
+        compose.onNodeWithText("Music").performTouchInput { up() }
+        pull("Phone", 0.45f)
+        compose.onNodeWithText("Phone").performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(1, closed.size)
+        assertEquals(emptyList<String>(), opened)
+        // It is still the same app until Android's list says otherwise.
+        compose.onNodeWithText("Camera").performClick()
+        assertEquals(listOf("Camera"), opened)
+    }
+
+    @Test fun `closing every app asks first`() {
+        show()
+        compose.onNodeWithContentDescription("Close all apps").assertDoesNotExist()
+        settings = settings.copy(openApps = true)
+        openNow = setOf(OpenApp("p.camera", 0), OpenApp("p.maps", 0))
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Close all apps").performClick()
+        compose.onNodeWithText("Close 2 apps?").assertIsDisplayed()
+        shot("open-close-all")
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(emptyList<List<String>>(), closed)
+        compose.onNodeWithContentDescription("Close all apps").performClick()
+        compose.onNodeWithText("Close all apps").performClick()
+        assertEquals(listOf(listOf("Camera", "Maps")), closed)
+        helper = Helper.STOPPED
+        compose.onNodeWithContentDescription("Close all apps").performClick()
+        compose.onNodeWithText("Start Shizuku").performClick()
+        assertEquals(listOf("set up"), asked)
+        assertEquals(1, closed.size)
+        helper = Helper.MISSING
+        screen = Screen.SETTINGS
+        compose.waitForIdle()
+        compose.onNodeWithText("Get Shizuku").performScrollTo()
+        shot("open-settings")
     }
 
     @Test fun `picture backgrounds`() {
@@ -965,12 +1035,12 @@ class SettingsStoreTest {
             rename("c", " Camera roll ")
             update { it.copy(widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false) }
             update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20) }
-            update { it.copy(greyPhone = true, inColour = setOf("d")) }
+            update { it.copy(greyPhone = true, inColour = setOf("d"), openApps = true) }
             update { it.copy(palette = Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true) }
         }
         val restored = SettingsStore(context).settings.value
         assertEquals(
-            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false, greyPhone = true, inColour = setOf("d")),
+            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false, greyPhone = true, inColour = setOf("d"), openApps = true),
             restored,
         )
     }
@@ -1053,5 +1123,45 @@ class PhoneGreyTest {
         app.phoneGrey.onHome()
         assertEquals(false, app.settings.settings.value.greyPhone)
         assertEquals(0, read(PhoneGrey.ENABLED))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
+class OpenAppsTest {
+    private val tasks = linkedMapOf(7 to "p.mail", 8 to "p.maps", 9 to "p.mail")
+    private val stubborn = mutableSetOf<Int>()
+    private val helper = object : ITasks.Stub() {
+        override fun list() = tasks.entries.joinToString("") { (id, name) ->
+            "RootTask id=$id bounds=[0,0][1,1] displayId=0 userId=0\n configuration={mActivityType=standard}\n  taskId=$id: $name/$name.Main bounds=[0,0][1,1] userId=0 visible=false\n"
+        }
+        override fun remove(taskId: Int) { if (taskId !in stubborn) tasks -= taskId }
+        override fun allowPhoneGrey() = Unit
+        override fun destroy() = Unit
+    }
+    private val mail = OpenApp("p.mail", 0)
+    private val maps = OpenApp("p.maps", 0)
+
+    @Test fun `closes every window of an app and nothing else`() = runBlocking {
+        val apps = OpenApps(RuntimeEnvironment.getApplication()) { helper }
+        apps.refresh()
+        assertEquals(setOf(mail, maps), apps.open.value)
+        assertEquals(emptySet<OpenApp>(), apps.close(setOf(mail)))
+        assertEquals(setOf(maps), apps.open.value)
+        assertEquals(setOf(8), tasks.keys)
+    }
+
+    @Test fun `an app that stays is reported and keeps its dot`() = runBlocking {
+        stubborn += 8
+        val apps = OpenApps(RuntimeEnvironment.getApplication()) { helper }
+        assertEquals(setOf(maps), apps.close(setOf(mail, maps)))
+        assertEquals(setOf(maps), apps.open.value)
+    }
+
+    @Test fun `without the helper nothing counts as closed`() = runBlocking {
+        val apps = OpenApps(RuntimeEnvironment.getApplication()) { null }
+        assertEquals(setOf(mail), apps.close(setOf(mail)))
+        assertEquals(emptySet<OpenApp>(), apps.open.value)
+        assertEquals(Helper.MISSING, apps.checkHelper())
     }
 }

@@ -50,6 +50,7 @@ fun SearchPane(
     onOpen: (AppEntry) -> Unit,
     onMenu: (AppEntry) -> Unit,
     onReply: (AppEntry) -> Unit,
+    onCloseApp: (AppEntry) -> Unit,
     onWeb: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -75,7 +76,7 @@ fun SearchPane(
             }
             LazyColumn(reverseLayout = true, modifier = Modifier.fillMaxWidth()) {
                 items(results, key = { it.key }) { app ->
-                    AppRow(app, state.settings, { onOpen(app) }, { onMenu(app) }, preview = state.previewOf(app), onReply = { onReply(app) })
+                    AppRow(app, state.settings, { onOpen(app) }, { onMenu(app) }, preview = state.previewOf(app), onReply = { onReply(app) }, onClose = { onCloseApp(app) }.takeIf { state.isOpen(app) })
                 }
             }
         }

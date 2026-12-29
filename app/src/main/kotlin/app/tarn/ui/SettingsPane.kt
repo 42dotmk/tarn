@@ -47,6 +47,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import app.tarn.data.PhoneGrey
 import kotlinx.coroutines.delay
+import androidx.compose.material3.Button
+import app.tarn.data.Helper
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -236,6 +238,9 @@ fun SettingsPane(
     onGreyPhone: (Boolean) -> Unit,
     onCheckGreyAccess: () -> Unit,
     onInColour: () -> Unit,
+    onAllowGrey: () -> Unit,
+    onOpenApps: (Boolean) -> Unit,
+    onSetUpOpenApps: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -342,7 +347,20 @@ fun SettingsPane(
         } else {
             var settingUp by remember { mutableStateOf(false) }
             LinkRow(stringResource(R.string.grey_phone), stringResource(R.string.grey_phone_locked)) { settingUp = !settingUp }
-            if (settingUp) GreySetUp(onCheckGreyAccess)
+            if (settingUp) GreySetUp(onCheckGreyAccess, onAllowGrey.takeIf { state.helper == Helper.READY })
+        }
+        SwitchRow(stringResource(R.string.open_apps), stringResource(R.string.open_apps_body), s.openApps, onOpenApps)
+        if (s.openApps) {
+            if (state.helper == Helper.UNSUPPORTED || state.helper == Helper.READY) {
+                Text(
+                    stringResource(state.helper.explained),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 28.dp),
+                )
+            } else {
+                LinkRow(stringResource(state.helper.step), stringResource(state.helper.explained), onSetUpOpenApps)
+            }
         }
 
         GroupTitle(stringResource(R.string.settings_home))
@@ -394,7 +412,7 @@ fun SettingsPane(
 
 /** How to grant the permission from a computer. While this shows, it keeps looking whether that has happened. */
 @Composable
-private fun GreySetUp(onCheck: () -> Unit) = Column(Modifier.padding(horizontal = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun GreySetUp(onCheck: () -> Unit, onAllow: (() -> Unit)?) = Column(Modifier.padding(horizontal = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val context = LocalContext.current
     val check by rememberUpdatedState(onCheck)
     LaunchedEffect(Unit) {
@@ -402,6 +420,10 @@ private fun GreySetUp(onCheck: () -> Unit) = Column(Modifier.padding(horizontal 
             delay(1000)
             check()
         }
+    }
+    if (onAllow != null) {
+        Button(onAllow) { Text(stringResource(R.string.grey_shizuku)) }
+        return@Column
     }
     Text(stringResource(R.string.grey_steps), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     SelectionContainer {

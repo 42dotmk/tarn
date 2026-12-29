@@ -44,6 +44,7 @@ import app.tarn.ui.LocalWidgets
 import app.tarn.ui.WindowGlass
 import app.tarn.ui.isDark
 import app.tarn.ui.rememberClock
+import rikka.shizuku.Shizuku
 
 class LauncherActivity : ComponentActivity(), LauncherHost {
     private val model: LauncherViewModel by viewModels()
@@ -73,6 +74,9 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Shizuku.addBinderReceivedListenerSticky(shizukuCame)
+        Shizuku.addBinderDeadListener(shizukuWent)
+        Shizuku.addRequestPermissionResultListener(shizukuAnswered)
         enableEdgeToEdge()
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
@@ -88,6 +92,17 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
                 LauncherRoot(state, screen, rememberClock(), backdrop, isDefaultHome, previewsAllowed, homePresses, this, greyAllowed) { model.screen.value = it }
             }
         }
+    }
+
+    private val shizukuCame = Shizuku.OnBinderReceivedListener { model.refreshOpenApps() }
+    private val shizukuWent = Shizuku.OnBinderDeadListener { model.refreshOpenApps() }
+    private val shizukuAnswered = Shizuku.OnRequestPermissionResultListener { _, _ -> model.refreshOpenApps() }
+
+    override fun onDestroy() {
+        Shizuku.removeBinderReceivedListener(shizukuCame)
+        Shizuku.removeBinderDeadListener(shizukuWent)
+        Shizuku.removeRequestPermissionResultListener(shizukuAnswered)
+        super.onDestroy()
     }
 
     override fun onStart() {
@@ -107,6 +122,7 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
         tarn.phoneGrey.onHome()
         tarn.apps.reload()
         refreshAccess()
+        model.refreshOpenApps()
         offerAsHome()
     }
 
@@ -132,6 +148,24 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
 
     override fun checkGreyAccess() {
         greyAllowed = tarn.phoneGrey.allowed
+    }
+
+    override fun allowPhoneGrey() = model.allowPhoneGrey()
+
+    override fun showOpenApps(on: Boolean) {
+        tarn.settings.update { it.copy(openApps = on) }
+        model.refreshOpenApps()
+    }
+
+    override fun setUpOpenApps() = tarn.openApps.goOn(::start)
+
+    override fun close(apps: List<AppEntry>) = model.close(apps) { left ->
+        val message = when {
+            left.isNotEmpty() -> getString(R.string.close_failed, left.joinToString { it.label })
+            apps.size > 1 -> resources.getQuantityString(R.plurals.closed, apps.size, apps.size)
+            else -> return@close
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     override fun turnPhoneGrey(on: Boolean) = tarn.phoneGrey.turn(on)

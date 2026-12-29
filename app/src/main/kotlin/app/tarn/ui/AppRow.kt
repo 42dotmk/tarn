@@ -19,6 +19,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -107,13 +126,26 @@ fun AppRow(
     gestures: Modifier = Modifier,
     preview: Preview? = null,
     onReply: () -> Unit = {},
+    /** Set while the app is open, which a dot shows. Swiping the row to the right closes it. */
+    onClose: (() -> Unit)? = null,
     padding: PaddingValues = PaddingValues(horizontal = 28.dp),
 ) {
     val colors = MaterialTheme.colorScheme
     val metrics = settings.itemSize.metrics
-    Row(
-        modifier = modifier
+    val dot = colors.onBackground
+    val openText = stringResource(R.string.is_open)
+    val closeText = stringResource(R.string.action_close)
+    SwipeToClose(onClose, modifier) { Row(
+        modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (onClose == null) Modifier else Modifier
+                    .drawBehind { drawCircle(dot, 2.5.dp.toPx(), Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - 14.dp.toPx() else 14.dp.toPx(), center.y)) }
+                    .semantics {
+                        stateDescription = openText
+                        customActions = listOf(CustomAccessibilityAction(closeText) { onClose(); true })
+                    },
+            )
             .combinedClickable(onLongClick = onMenu, onClick = onOpen)
             // Inside the click, so a finished drag can stop its release from counting as a tap.
             .then(gestures)
@@ -154,5 +186,56 @@ fun AppRow(
                 Icon(painterResource(R.drawable.ic_reply), stringResource(R.string.reply_to, app.label), tint = colors.onSurfaceVariant)
             }
         }
+    } }
+}
+
+/** Lets a row be pulled to the right. Letting go past a third of its width runs [onClose]. */
+@Composable
+private fun SwipeToClose(onClose: (() -> Unit)?, modifier: Modifier, row: @Composable () -> Unit) {
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val pulled = remember { Animatable(0f) }
+    val close by rememberUpdatedState(onClose)
+    val colors = MaterialTheme.colorScheme
+    Box(
+        // A row that can't be closed stays put, but a sideways swipe on it still must not count as a tap.
+        modifier.then(
+            Modifier.pointerInput(Unit) {
+                var far = false
+                var travelled = 0f
+                fun back() = scope.launch { pulled.animateTo(0f) }
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        far = false
+                        travelled = 0f
+                    },
+                    onDragEnd = {
+                        if (far) close?.invoke()
+                        back()
+                    },
+                    onDragCancel = { back() },
+                ) { change, amount ->
+                    change.consume()
+                    if (close == null) return@detectHorizontalDragGestures
+                    travelled += amount
+                    val to = travelled.coerceIn(0f, size.width * 0.6f)
+                    scope.launch { pulled.snapTo(to) }
+                    val now = to > size.width / 3f
+                    if (now != far) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    far = now
+                }
+            },
+        ),
+    ) {
+        if (pulled.value > 0f) {
+            Text(
+                stringResource(R.string.action_close),
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onBackground,
+                modifier = Modifier.align(AbsoluteAlignment.CenterLeft).absolutePadding(left = 28.dp)
+                    .graphicsLayer { alpha = (pulled.value / 96.dp.toPx()).coerceIn(0f, 1f) },
+            )
+        }
+        Box(Modifier.graphicsLayer { translationX = pulled.value }) { row() }
     }
 }

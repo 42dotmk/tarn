@@ -11,7 +11,10 @@ import app.tarn.core.buildSections
 import app.tarn.data.Backdrop
 import app.tarn.data.Background
 import app.tarn.data.BackgroundStore
+import app.tarn.data.Helper
 import app.tarn.data.NotificationListener
+import app.tarn.data.OpenApp
+import app.tarn.data.asOpen
 import app.tarn.data.Preview
 import app.tarn.data.Settings
 import java.util.Locale
@@ -39,7 +42,12 @@ data class LauncherState(
     val favourites: List<AppEntry> = emptyList(),
     val hidden: List<AppEntry> = emptyList(),
     val previews: Map<String, Preview> = emptyMap(),
+    /** The open apps, as far as Tarn can tell. */
+    val open: List<AppEntry> = emptyList(),
+    val helper: Helper = Helper.UNSUPPORTED,
 ) {
+    fun isOpen(app: AppEntry) = open.any { it.key == app.key }
+
     fun previewOf(app: AppEntry): Preview? =
         previews[NotificationListener.previewKey(app.packageName, app.userSerial)]
 }
@@ -49,6 +57,8 @@ fun launcherState(
     settings: Settings,
     previews: Map<String, Preview> = emptyMap(),
     locale: Locale = Locale.getDefault(),
+    open: Set<OpenApp> = emptySet(),
+    helper: Helper = Helper.UNSUPPORTED,
 ): LauncherState {
     val apps = loadedApps.orEmpty().map { it.copy(customLabel = settings.customLabels[it.key]) }
     val byKey = apps.associateBy { it.key }
@@ -61,6 +71,8 @@ fun launcherState(
         favourites = settings.favourites.mapNotNull { byKey[it] },
         hidden = hidden.sortedBy { it.label.lowercase(locale) },
         previews = previews,
+        open = if (settings.openApps) apps.filter { it.asOpen in open } else emptyList(),
+        helper = helper,
     )
 }
 
@@ -69,8 +81,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val tarn = app as TarnApp
 
     val state: StateFlow<LauncherState> =
-        combine(tarn.apps.apps, tarn.settings.settings, NotificationListener.previews) { apps, settings, previews ->
-            launcherState(apps, settings, previews)
+        combine(tarn.apps.apps, tarn.settings.settings, NotificationListener.previews, tarn.openApps.open, tarn.openApps.helper) { apps, settings, previews, open, helper ->
+            launcherState(apps, settings, previews, open = open, helper = helper)
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Eagerly, LauncherState(settings = tarn.settings.settings.value))
@@ -95,6 +107,24 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             tarn.settings.update { it.copy(background = Background.PICTURE, picture = name, framing = Framing()) }
             tarn.backgrounds.keepOnly(name)
         }
+    }
+
+    /** Looks again at what is open. Quiet when the feature is off or Shizuku isn't there. */
+    fun refreshOpenApps() {
+        val helper = tarn.openApps.checkHelper()
+        if (helper == Helper.READY && tarn.settings.settings.value.openApps) viewModelScope.launch { tarn.openApps.refresh() }
+    }
+
+    /** Closes [apps] and tells how it went, going by Android's own list. */
+    fun close(apps: List<AppEntry>, onResult: (left: List<AppEntry>) -> Unit) {
+        viewModelScope.launch {
+            val left = tarn.openApps.close(apps.mapTo(mutableSetOf()) { it.asOpen })
+            onResult(apps.filter { it.asOpen in left })
+        }
+    }
+
+    fun allowPhoneGrey() {
+        viewModelScope.launch { tarn.openApps.allowPhoneGrey() }
     }
 
     /** The widget waiting for the user's permission or for its own set-up screen. */

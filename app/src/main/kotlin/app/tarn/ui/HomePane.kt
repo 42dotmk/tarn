@@ -120,6 +120,8 @@ fun HomePane(
     val scroll = rememberScrollState()
     val settings = state.settings
     var home by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var closing by remember { mutableStateOf(false) }
+    if (closing) CloseAllDialog(state, host) { closing = false }
     var widgetArea by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Box(
         modifier
@@ -167,7 +169,7 @@ fun HomePane(
                     }
                 }
                 when {
-                    state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, Bleed(bleed.top, bleed.bottom + IconBarHeight), onOpen, onMenu, onReply, onReorder)
+                    state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, Bleed(bleed.top, bleed.bottom + IconBarHeight), onOpen, onMenu, onReply, { host.close(listOf(it)) }, onReorder)
                     state.loaded -> Column(
                         Modifier.padding(start = 28.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -200,6 +202,11 @@ fun HomePane(
             }
             IconButton(host::openAndroidSettings) {
                 Icon(painterResource(R.drawable.ic_android_settings), stringResource(R.string.android_settings), tint = colors.onSurfaceVariant)
+            }
+            if (settings.openApps) {
+                IconButton({ closing = true }) {
+                    Icon(painterResource(R.drawable.ic_power), stringResource(R.string.close_all), tint = colors.onSurfaceVariant)
+                }
             }
         }
     }

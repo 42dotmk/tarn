@@ -46,6 +46,11 @@ interface LauncherHost : AppActions {
     fun openPreviewAccess()
     fun openAndroidSettings()
     fun turnPhoneGrey(on: Boolean)
+    /** Grants the permission for that through Shizuku. */
+    fun allowPhoneGrey()
+    fun showOpenApps(on: Boolean)
+    /** Opens whatever is still missing for that. */
+    fun setUpOpenApps()
     /** Looks again whether the permission for that has been granted. */
     fun checkGreyAccess()
     fun choosePicture()
@@ -157,7 +162,7 @@ fun LauncherRoot(
                                 onChooseFavourites = { onScreen(Screen.FAVOURITES) },
                             )
                         } else {
-                            AppsPane(state, letter, railTop, railHeight, bleed, host::open, openMenu, openReply)
+                            AppsPane(state, letter, railTop, railHeight, bleed, host::open, openMenu, openReply, { host.close(listOf(it)) })
                         }
                         DepthRail(
                             sections = state.sections,
@@ -178,7 +183,7 @@ fun LauncherRoot(
                         )
                     }
                 }
-                Screen.SEARCH -> SearchPane(state, host::open, openMenu, openReply, host::searchWeb, { onScreen(Screen.HOME) }, covered = menuFor != null || replyFor != null)
+                Screen.SEARCH -> SearchPane(state, host::open, openMenu, openReply, { host.close(listOf(it)) }, host::searchWeb, { onScreen(Screen.HOME) }, covered = menuFor != null || replyFor != null)
                 Screen.SETTINGS -> SettingsPane(
                     state, backdrop, isDefaultHome, previewsAllowed, host::change, host::makeDefaultHome, host::openPreviewAccess, host::choosePicture,
                     onFavourites = { onScreen(Screen.FAVOURITES) },
@@ -187,6 +192,9 @@ fun LauncherRoot(
                     greyAllowed = greyAllowed,
                     onGreyPhone = host::turnPhoneGrey,
                     onCheckGreyAccess = host::checkGreyAccess,
+                    onAllowGrey = host::allowPhoneGrey,
+                    onOpenApps = host::showOpenApps,
+                    onSetUpOpenApps = host::setUpOpenApps,
                     onInColour = { onScreen(Screen.COLOUR) },
                     onBack = { onScreen(Screen.HOME) },
                 )
@@ -196,7 +204,7 @@ fun LauncherRoot(
             }
         }
         // Looked up by key so the sheet follows a rename and closes when the app is uninstalled.
-        state.apps.find { it.key == menuFor }?.let { app -> AppSheet(app, state.settings, host) { menuFor = null } }
+        state.apps.find { it.key == menuFor }?.let { app -> AppSheet(app, state.settings, host, state.isOpen(app)) { menuFor = null } }
         state.apps.find { it.key == replyFor }?.let { app ->
             ReplySheet(
                 app,

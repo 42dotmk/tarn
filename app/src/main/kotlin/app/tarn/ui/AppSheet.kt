@@ -41,20 +41,21 @@ interface AppActions {
     fun toggleFavourite(app: AppEntry)
     fun toggleHidden(app: AppEntry)
     fun toggleInColour(app: AppEntry)
+    fun close(apps: List<AppEntry>)
     fun rename(app: AppEntry, label: String)
     fun openInfo(app: AppEntry)
     fun uninstall(app: AppEntry)
 }
 
 @Composable
-fun AppSheet(app: AppEntry, settings: Settings, actions: AppActions, onDismiss: () -> Unit) {
+fun AppSheet(app: AppEntry, settings: Settings, actions: AppActions, isOpen: Boolean, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
-        AppSheetContent(app, settings, actions, onDismiss)
+        AppSheetContent(app, settings, actions, isOpen, onDismiss)
     }
 }
 
 @Composable
-fun AppSheetContent(app: AppEntry, settings: Settings, actions: AppActions, onDismiss: () -> Unit) {
+fun AppSheetContent(app: AppEntry, settings: Settings, actions: AppActions, isOpen: Boolean, onDismiss: () -> Unit) {
     var renaming by remember { mutableStateOf(false) }
     val shortcuts = remember(app.key) { actions.shortcuts(app) }
     fun then(action: () -> Unit): () -> Unit = { action(); onDismiss() }
@@ -75,6 +76,7 @@ fun AppSheetContent(app: AppEntry, settings: Settings, actions: AppActions, onDi
             }
             HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
         }
+        if (isOpen) Action(stringResource(R.string.action_close), then { actions.close(listOf(app)) })
         val favourite = app.key in settings.favourites
         Action(
             stringResource(if (favourite) R.string.action_remove_favourite else R.string.action_add_favourite),

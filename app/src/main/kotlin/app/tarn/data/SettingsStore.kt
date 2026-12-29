@@ -51,6 +51,8 @@ data class Settings(
     /** Shows every app on the phone in greys, except those in [inColour]. */
     val greyPhone: Boolean = false,
     val inColour: Set<String> = emptySet(),
+    /** Marks open apps and lets them be closed. Needs Shizuku. */
+    val openApps: Boolean = false,
 ) {
     fun withWidgetHeight(id: Int, height: Int) =
         copy(widgets = widgets.map { if (it.id == id) it.copy(height = height) else it })
@@ -126,6 +128,7 @@ class SettingsStore(context: Context) {
             .put("widgetsInGrey", s.widgetsInGrey)
             .put("greyPhone", s.greyPhone)
             .put("inColour", JSONArray(s.inColour))
+            .put("openApps", s.openApps)
             .toString()
 
         fun decode(text: String?): Settings {
@@ -162,6 +165,7 @@ class SettingsStore(context: Context) {
                 widgetsInGrey = json.optBoolean("widgetsInGrey", base.widgetsInGrey),
                 greyPhone = json.optBoolean("greyPhone"),
                 inColour = json.optJSONArray("inColour").strings().toSet(),
+                openApps = json.optBoolean("openApps"),
             )
         }
 

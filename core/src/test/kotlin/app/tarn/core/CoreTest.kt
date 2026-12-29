@@ -137,6 +137,19 @@ class PictureTest {
         assertEquals(1f to 1f, grid.range(0.5f, 0.1f, 0.4f, skip = 0f, framing = Framing(mirror = true)))
     }
 
+    @Test fun `open apps are read from Android's list without the home and recents screens`() {
+        fun root(id: Int, type: String, vararg tasks: String) =
+            "RootTask id=$id bounds=[0,0][1080,2340] displayId=0 userId=0\n" +
+                " configuration={1.0 310mcc260mnc [en_US] winConfig={ mBounds=Rect(0, 0 - 1080, 2340) mWindowingMode=fullscreen mActivityType=$type mAlwaysOnTop=undefined}}\n" +
+                tasks.joinToString("") { "  $it\n" } + "\n"
+        val text = root(1, "home", "taskId=2: app.tarn/app.tarn.LauncherActivity bounds=[0,0][1080,2340] userId=0 visible=true topActivity=ComponentInfo{app.tarn/app.tarn.LauncherActivity}") +
+            root(40, "standard", "taskId=40: com.whatsapp/com.whatsapp.Main bounds=[0,0][1080,2340] userId=0 visible=false topActivity=ComponentInfo{com.whatsapp/com.whatsapp.HomeActivity}") +
+            root(41, "undefined", "taskId=42: org.a_b.mail/.Main bounds=[0,0][540,2340] userId=10 visible=false", "taskId=43: unknown bounds=[0,0][540,2340] userId=0 visible=false") +
+            root(50, "recents", "taskId=51: com.sec.android.app.launcher/com.android.quickstep.RecentsActivity bounds=[0,0][1080,2340] userId=0 visible=false")
+        assertEquals(listOf(OpenTask(40, "com.whatsapp", 0), OpenTask(42, "org.a_b.mail", 10)), parseTasks(text))
+        assertEquals(emptyList<OpenTask>(), parseTasks("Error: Security exception"))
+    }
+
     @Test fun `range looks only at the part of the picture on that side of the screen`() {
         // Black, grey, white and grey columns; the picture is twice as wide as the screen, so the middle two show.
         val columns = floatArrayOf(0f, 0.25f, 1f, 0.5f)

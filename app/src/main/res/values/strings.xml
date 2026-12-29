@@ -74,8 +74,34 @@
     <string name="settings_phone">Whole phone</string>
     <string name="grey_phone">Black and white phone</string>
     <string name="grey_phone_body">Shows every app in greys. Photos and screenshots keep their colours. Turn this off before you uninstall Tarn.</string>
-    <string name="grey_phone_locked">Shows every app in greys. Needs a one-time set-up from a computer.</string>
+    <string name="grey_phone_locked">Shows every app in greys. Needs a one-time set-up, with Shizuku or from a computer.</string>
     <string name="grey_steps">1. On the phone, open Settings, About phone, Software information and tap Build number seven times.\n2. In Settings, Developer options, turn on USB debugging. If it is greyed out on a Samsung, turn off Auto Blocker first, under Security and privacy.\n3. On the computer, install Android’s platform-tools, connect the phone by cable and accept the prompt on the phone.\n4. Run this on the computer. The switch then appears here. You can turn USB debugging off again.</string>
+    <string name="grey_shizuku">Set up with Shizuku</string>
+    <string name="open_apps">Open apps</string>
+    <string name="open_apps_body">Marks open apps with a dot. Swipe one to the right to close it, or close them all with the power button on the home screen.</string>
+    <string name="is_open">Open</string>
+    <string name="action_close">Close</string>
+    <string name="close_all">Close all apps</string>
+    <string name="close_none">No apps are open</string>
+    <string name="close_body">%1$s\n\nThis clears them from recents. Anything you haven’t saved may be lost. Notifications and alarms should keep coming, and music or navigation may keep running.</string>
+    <string name="close_failed">Couldn’t close %1$s</string>
+    <plurals name="close_title">
+        <item quantity="one">Close %1$d app?</item>
+        <item quantity="other">Close %1$d apps?</item>
+    </plurals>
+    <plurals name="closed">
+        <item quantity="one">Closed %1$d app</item>
+        <item quantity="other">Closed %1$d apps</item>
+    </plurals>
+    <string name="helper_needed">Tarn can’t see open apps</string>
+    <string name="helper_unsupported">This needs Android 12 or newer.</string>
+    <string name="helper_missing">Android only lets Tarn do this through Shizuku, a free app. Install it, then come back here.</string>
+    <string name="helper_stopped">Shizuku isn’t running. Android stops it when the phone restarts. Start it there, then come back here.</string>
+    <string name="helper_not_allowed">Shizuku is running. Allow Tarn to use it.</string>
+    <string name="helper_ready">Shizuku is running. After the phone restarts, start it again.</string>
+    <string name="helper_get">Get Shizuku</string>
+    <string name="helper_start">Start Shizuku</string>
+    <string name="helper_allow">Allow in Shizuku</string>
     <string name="grey_send">Send the command to yourself</string>
     <string name="in_colour">Apps in colour</string>
     <string name="in_colour_none">None yet. Pick the ones that need it, such as the camera.</string>
