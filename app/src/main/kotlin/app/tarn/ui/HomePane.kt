@@ -10,12 +10,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,6 +94,8 @@ private fun readClock(context: Context): ClockFace {
     )
 }
 
+private val IconBarHeight = 72.dp
+
 @Composable
 fun HomePane(
     state: LauncherState,
@@ -104,6 +109,7 @@ fun HomePane(
     editingWidget: Int?,
     onEditWidget: (Int?) -> Unit,
     host: LauncherHost,
+    bleed: Bleed,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
     onChooseFavourites: () -> Unit,
@@ -115,8 +121,9 @@ fun HomePane(
     val settings = state.settings
     var home by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var widgetArea by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    Column(
+    Box(
         modifier
+            .bleeding(bleed)
             .onGloballyPositioned { home = it }
             .fillMaxSize()
             .pointerInput(Unit) { 
@@ -141,11 +148,13 @@ fun HomePane(
                 right = if (settings.railOnLeft) 0.dp else RailWidth,
             ),
     ) {
-        // The clock and favourites scroll as one. When they fit, the favourites rest at the bottom, by the thumb.
+        // The clock and favourites scroll as one, behind the icons and system bars to the edges of the screen.
+        // When they fit, the favourites rest above the icons, by the thumb.
         var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { viewport = it }) {
+        BoxWithConstraints(Modifier.fillMaxSize().fadingUnderStatusBar(bleed).onGloballyPositioned { viewport = it }) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = maxHeight),
+                Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = maxHeight)
+                    .padding(top = bleed.top, bottom = bleed.bottom + IconBarHeight),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column {
@@ -158,7 +167,7 @@ fun HomePane(
                     }
                 }
                 when {
-                    state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, onOpen, onMenu, onReply, onReorder)
+                    state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, Bleed(bleed.top, bleed.bottom + IconBarHeight), onOpen, onMenu, onReply, onReorder)
                     state.loaded -> Column(
                         Modifier.padding(start = 28.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -175,8 +184,13 @@ fun HomePane(
 
         // Next to the letter edge, on the side the thumb is.
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp).keepsTouches(),
-            horizontalArrangement = if (settings.railOnLeft) Arrangement.Absolute.Left else Arrangement.Absolute.Right,
+            Modifier
+                .align(if (settings.railOnLeft) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.BottomRight)
+                .padding(bottom = bleed.bottom)
+                .height(IconBarHeight)
+                .padding(horizontal = 4.dp)
+                .keepsTouches(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onSearch) {
                 Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search_apps), tint = colors.onSurfaceVariant)

@@ -66,6 +66,8 @@ fun FavouriteList(
     state: LauncherState,
     scroll: ScrollState,
     viewport: () -> LayoutCoordinates?,
+    /** The parts of the viewport under the bars and icons. */
+    covered: Bleed,
     onOpen: (AppEntry) -> Unit,
     onMenu: (AppEntry) -> Unit,
     onReply: (AppEntry) -> Unit,
@@ -118,17 +120,19 @@ fun FavouriteList(
     LaunchedEffect(drop?.index) {
         if (drop != null && drop.index != from) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
-    LaunchedEffect(held) {
+    LaunchedEffect(held, covered.top, covered.bottom) {
         if (held == null) return@LaunchedEffect
         val edge = with(density) { 72.dp.toPx() }
+        val top = with(density) { covered.top.toPx() }
+        val bottom = with(density) { covered.bottom.toPx() }
         val fastest = with(density) { 10.dp.toPx() }
         while (true) {
             withFrameNanos { }
-            val area = viewport()?.takeIf { it.isAttached }?.size?.height?.toFloat() ?: continue
+            val area = viewport()?.takeIf { it.isAttached }?.size?.height?.minus(bottom) ?: continue
             val y = held.fingerStart + held.finger
             val push = when {
                 !held.dragged -> 0f
-                y < edge -> -(edge - y) / edge
+                y < top + edge -> -(top + edge - y) / edge
                 y > area - edge -> (y - area + edge) / edge
                 else -> 0f
             }

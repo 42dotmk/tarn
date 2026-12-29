@@ -104,6 +104,7 @@ fun LauncherRoot(
 
     CompositionLocalProvider(LocalContentColor provides colors.onBackground, LocalTouchKeepers provides keepers) {
         BackdropLayer(state.settings, backdrop, home = screen == Screen.HOME && letter == null)
+        val bleed = systemBleed()
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding()) {
             val fullHeight = with(LocalDensity.current) { maxHeight.toPx() }
             val onLeft by rememberUpdatedState(state.settings.railOnLeft)
@@ -146,12 +147,13 @@ fun LauncherRoot(
                                 editingWidget = editingWidget,
                                 onEditWidget = { editingWidget = it },
                                 host = host,
+                                bleed = bleed,
                                 onSearch = { onScreen(Screen.SEARCH) },
                                 onSettings = { onScreen(Screen.SETTINGS) },
                                 onChooseFavourites = { onScreen(Screen.FAVOURITES) },
                             )
                         } else {
-                            AppsPane(state, letter, railTop, railHeight, host::open, openMenu, openReply)
+                            AppsPane(state, letter, railTop, railHeight, bleed, host::open, openMenu, openReply)
                         }
                         DepthRail(
                             sections = state.sections,

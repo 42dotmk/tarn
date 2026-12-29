@@ -41,6 +41,7 @@ fun AppsPane(
     selected: Int?,
     railTop: Dp,
     railHeight: Dp,
+    bleed: Bleed,
     onOpen: (AppEntry) -> Unit,
     onMenu: (AppEntry) -> Unit,
     onReply: (AppEntry) -> Unit,
@@ -53,8 +54,8 @@ fun AppsPane(
     val rowHeight = state.settings.itemSize.metrics.height
     val left = state.settings.railOnLeft
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val viewport = maxHeight
+    BoxWithConstraints(modifier.bleeding(bleed).fillMaxSize()) {
+        val viewport = maxHeight - bleed.top - bleed.bottom
         LaunchedEffect(selected, sections, rowHeight) {
             val section = selected?.let(sections::getOrNull) ?: return@LaunchedEffect
             with(density) {
@@ -71,8 +72,8 @@ fun AppsPane(
         }
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = railTop, bottom = viewport / 2),
-            modifier = Modifier.fillMaxSize().absolutePadding(
+            contentPadding = PaddingValues(top = railTop + bleed.top, bottom = viewport / 2 + bleed.bottom),
+            modifier = Modifier.fillMaxSize().fadingUnderStatusBar(bleed).absolutePadding(
                 left = if (left) RailWidth else 0.dp,
                 right = if (left) 0.dp else RailWidth,
             ),

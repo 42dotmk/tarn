@@ -39,6 +39,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.WindowInsets
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +59,8 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -241,7 +247,10 @@ class ScreensTest {
 
     private var wallpaper by mutableStateOf<ImageBitmap?>(null)
 
-    private fun show() = compose.setContent {
+    private fun show() = compose.setContent { Launcher() }
+
+    @Composable
+    private fun Launcher() {
         root = LocalView.current
         wallpaper?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         CompositionLocalProvider(LocalIcons provides icons, LocalWidgets provides widgets, LocalWallpaperGlass provides glass) {
@@ -252,7 +261,15 @@ class ScreensTest {
         }
     }
 
-    private fun shot(name: String) = compose.onRoot().captureRoboImage("build/shots/$name.png")
+    /** Draws behind a status bar and gesture bar, as on a phone. */
+    private fun showWithBars() {
+        val bars = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, 90, 0, 63)).build()
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(bars)) { Launcher() }
+        }
+    }
+
+    private fun shot(name: String) = compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/shots/$name.png")
 
     @Test fun home() {
         show()
@@ -472,6 +489,27 @@ class ScreensTest {
             rowGap()
         }
         assertEquals(gaps.sorted().distinct(), gaps)
+    }
+
+    @Test fun `lists run behind the icons and system bars`() {
+        settings = settings.copy(favourites = apps.take(14).map { it.key })
+        showWithBars()
+        shot("bleed-top")
+        val screen = compose.onAllNodes(isRoot()).onLast().fetchSemanticsNode().boundsInRoot
+        val icons = compose.onNodeWithContentDescription("Search apps").fetchSemanticsNode().boundsInRoot
+        assertTrue(icons.bottom <= screen.bottom - 63)
+        // Something shows between the icons and the bottom edge.
+        val rows = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertTrue(rows.any { it.left == 0f && it.bottom > screen.bottom - 5 })
+        // Scrolled to the end, the last one rests clear of the icons.
+        compose.onAllNodes(isRoot()).onLast().performTouchInput { swipe(Offset(width * 0.3f, height * 0.8f), Offset(width * 0.3f, height * 0.1f)) }
+        compose.waitForIdle()
+        shot("bleed-end")
+        val last = compose.onNodeWithText(apps[13].label).fetchSemanticsNode().boundsInRoot
+        assertTrue(last.bottom <= icons.top + 1)
+        this.screen = Screen.APPS
+        compose.waitForIdle()
+        shot("bleed-apps")
     }
 
     @Test fun `clock scrolls away with a long list of favourites`() {
