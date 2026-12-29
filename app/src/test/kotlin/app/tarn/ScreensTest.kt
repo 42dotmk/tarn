@@ -895,6 +895,42 @@ class ScreensTest {
         assertEquals(listOf("Messages", "Camera", "Music", "Browser", "Phone"), favouriteNames())
     }
 
+    @Test fun `dragging a favourite up never opens search`() {
+        show()
+        fun drag(from: Float, step: Float) {
+            compose.mainClock.autoAdvance = false
+            // A real finger never rests quite still.
+            compose.onRoot().performTouchInput { down(Offset(300f, height * from)) }
+            repeat(7) { i ->
+                compose.mainClock.advanceTimeBy(100)
+                compose.onRoot().performTouchInput { moveBy(Offset(if (i % 2 == 0) 3f else -3f, -2f)) }
+            }
+            repeat(40) {
+                compose.onRoot().performTouchInput { moveBy(Offset(0f, step)) }
+                compose.mainClock.advanceTimeBy(16)
+            }
+            compose.onRoot().performTouchInput { up() }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertEquals("$from by $step", Screen.HOME, screen)
+        }
+        // A list that fits, then one that is longer than the screen and rests at its end.
+        val before = settings.favourites
+        drag(0.85f, -12f)
+        assertTrue(before != settings.favourites)
+        settings = settings.copy(favourites = names.take(14).map(::key))
+        compose.waitForIdle()
+        for (from in listOf(0.85f, 0.7f)) for (step in listOf(-2f, -12f, -20f)) {
+            compose.onRoot().performTouchInput { swipe(Offset(300f, height * 0.7f), Offset(300f, height * 0.1f), 400) }
+            compose.waitForIdle()
+            screen = Screen.HOME
+            compose.waitForIdle()
+            val order = settings.favourites
+            drag(from, step)
+            if (step < -2f) assertTrue(order != settings.favourites)
+        }
+    }
+
     @Test fun `dragging near the edge scrolls a long list`() {
         settings = settings.copy(favourites = apps.take(14).map { it.key })
         show()

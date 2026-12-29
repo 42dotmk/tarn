@@ -73,6 +73,8 @@ fun FavouriteList(
     onReply: (AppEntry) -> Unit,
     onClose: (AppEntry) -> Unit,
     onReorder: (List<String>) -> Unit,
+    /** Runs as soon as a favourite is picked up. */
+    onHold: () -> Unit,
 ) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -201,6 +203,7 @@ fun FavouriteList(
                                         val row = places[app.key]
                                         val y = if (area != null && row != null) area.localPositionOf(row, at).y else at.y
                                         settlingKey = null
+                                        onHold()
                                         hold = Hold(app.key, y)
                                     },
                                     onDrag = { change, amount ->

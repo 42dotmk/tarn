@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -32,12 +34,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -131,6 +135,11 @@ fun HomePane(
     val type = MaterialTheme.typography
     val scroll = rememberScrollState()
     val settings = state.settings
+    // A touch that picks something up, to drag it or to change a widget, never also counts as a pull for the search.
+    var pickedUp by remember { mutableStateOf(false) }
+    val editing by rememberUpdatedState(editingWidget != null)
+    val search by rememberUpdatedState(onSearch)
+    val pullSearch = remember { { if (!pickedUp && !editing) search() } }
     var home by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var closing by remember { mutableStateOf(false) }
     if (closing) CloseAllDialog(state, host) { closing = false }
@@ -142,6 +151,12 @@ fun HomePane(
             .bleeding(bleed)
             .onGloballyPositioned { home = it }
             .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    pickedUp = false
+                }
+            }
             .pointerInput(settings.doubleTap) {
                 // Widgets handle touches themselves, but as Android views they can't say so here.
                 fun onWidget(at: Offset): Boolean {
@@ -158,7 +173,7 @@ fun HomePane(
                 var travelled = 0f
                 detectVerticalDragGestures(
                     onDragStart = { travelled = 0f },
-                    onDragEnd = { if (travelled < -64.dp.toPx()) onSearch() },
+                    onDragEnd = { if (travelled < -64.dp.toPx()) pullSearch() },
                 ) { change, amount ->
                     change.consume()
                     travelled += amount
@@ -174,7 +189,7 @@ fun HomePane(
         var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
         BoxWithConstraints(Modifier.fillMaxSize().fadingUnderStatusBar(bleed).onGloballyPositioned { viewport = it }) {
             Column(
-                Modifier.fillMaxWidth().onPullUp(scroll, onSearch).verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = maxHeight)
+                Modifier.fillMaxWidth().onPullUp(scroll, pullSearch).verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = maxHeight)
                     .padding(top = bleed.top, bottom = bleed.bottom + IconBarHeight),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -182,13 +197,13 @@ fun HomePane(
                     ClockHeader(clock, onClock, onDate, state.nextEvent, host::openEvent, state.focus) { ending = true }
                     if (settings.widgets.isNotEmpty()) {
                         WidgetStack(
-                            settings, editingWidget, onEditWidget, host,
+                            settings, editingWidget, { pickedUp = true; onEditWidget(it) }, host,
                             Modifier.padding(start = 24.dp, bottom = 24.dp).onGloballyPositioned { widgetArea = it }.keepsTouches(),
                         )
                     }
                 }
                 when {
-                    state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, Bleed(bleed.top, bleed.bottom + IconBarHeight), onOpen, onMenu, onReply, { host.close(listOf(it)) }, onReorder)
+                    state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, Bleed(bleed.top, bleed.bottom + IconBarHeight), onOpen, onMenu, onReply, { host.close(listOf(it)) }, onReorder, onHold = { pickedUp = true })
                     state.loaded -> Column(
                         Modifier.padding(start = 28.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
