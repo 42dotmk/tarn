@@ -31,8 +31,7 @@ private val InGrey = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturati
 
 private val Color.grey: Float get() = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
-/** The frost covers this share of the home screen. Its edge is a fade this wide, centred there. */
-private const val FROST = 0.7f
+/** The edge of the frost is a fade this wide, as a share of the screen. */
 private const val FADE = 0.3f
 
 /** What lies behind every screen: the theme's shade, or a picture or wallpaper dimmed by it. */
@@ -78,25 +77,30 @@ private fun Picture(image: ImageBitmap, grey: Boolean, modifier: Modifier = Modi
  * Away from the home screen the glass slides over all of it, since there the text does too.
  */
 @Composable
-private fun FrostedPicture(settings: Settings, picture: Backdrop, home: Boolean) = BoxWithConstraints(Modifier.fillMaxSize()) {
+fun FrostedPicture(settings: Settings, picture: Backdrop, home: Boolean) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val ground = MaterialTheme.colorScheme.background
     val left = settings.railOnLeft
     val aspect = maxWidth / maxHeight
-    val covered = remember(picture, aspect, left) {
-        if (left) picture.frostedGreys.range(aspect, 1 - FROST, 1f) else picture.frostedGreys.range(aspect, 0f, FROST)
+    val reach = settings.frostWidth / 100f
+    val covered = remember(picture, aspect, left, reach) {
+        if (left) picture.frostedGreys.range(aspect, 1 - reach, 1f) else picture.frostedGreys.range(aspect, 0f, reach)
     }
-    val clear = remember(picture, aspect, left) {
-        if (left) picture.greys.range(aspect, 0f, 1 - FROST, skip = 0.05f) else picture.greys.range(aspect, FROST, 1f, skip = 0.05f)
+    val clear = remember(picture, aspect, left, reach) {
+        if (left) picture.greys.range(aspect, 0f, 1 - reach, skip = 0.05f) else picture.greys.range(aspect, reach, 1f, skip = 0.05f)
     }
     val everywhere = remember(picture, aspect) { picture.frostedGreys.range(aspect) }
 
-    // Only the letters and an icon sit on the clear part. They have a halo, so it can stay brighter.
-    val clearShade = scrimOver(clear, least = 0f, wanted = 3.0)
+    // Usually only the letters and icons sit on the clear part, so it can stay brighter. Once the frost
+    // is too narrow for the app names, they sit there too and need the full contrast.
+    val names = ((0.7f - reach) / 0.2f).coerceIn(0f, 1f)
+    val clearShade = scrimOver(clear, least = 0f, wanted = 3.0 + 2.0 * names)
     val frostShade = scrimOver(covered, least = 0.15f)
     val fullShade = maxOf(scrimOver(everywhere), 0.6f)
 
     val slide by animateFloatAsState(if (home) 0f else 1f, tween(260), label = "frost")
-    val middle = FROST + (1 + FADE / 2 - FROST) * slide
+    val everything = 1 + FADE / 2
+    val edge = if (settings.frostWidth >= 100) everything else reach
+    val middle = edge + (everything - edge) * slide
     val shade = frostShade + (fullShade - frostShade) * slide
 
     Picture(picture.image, settings.pictureInGrey)

@@ -111,6 +111,12 @@ class PictureTest {
         assertTrue(pixels.all { it ushr 24 == 0xFF })
     }
 
+    @Test fun `every step on the slider blurs more than the last`() {
+        val spreads = (10..100 step 10).map { percent -> blurPlan(percent).let { (it.radius + 0.5f) / it.side } }
+        assertEquals(spreads.sorted().distinct(), spreads)
+        assertTrue((10..100).all { blurPlan(it).side in 80..800 })
+    }
+
     @Test fun `range looks only at the part of the picture on that side of the screen`() {
         // Black, grey, white and grey columns; the picture is twice as wide as the screen, so the middle two show.
         val columns = floatArrayOf(0f, 0.25f, 1f, 0.5f)

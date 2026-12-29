@@ -65,6 +65,8 @@
     <string name="background_wallpaper_body">The phone’s wallpaper, dimmed to keep names readable.</string>
     <string name="frosted">Frosted glass</string>
     <string name="frosted_body">Blur the picture behind your apps and keep it sharp at the letter edge.</string>
+    <string name="frost_width">Frosted width</string>
+    <string name="frost_blur">Blur strength</string>
     <string name="picture_grey">Black and white picture</string>
     <string name="picture_grey_body">Show the picture without colour.</string>
     <string name="picture_change">Choose another picture</string>

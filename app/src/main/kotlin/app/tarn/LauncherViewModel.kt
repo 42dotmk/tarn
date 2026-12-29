@@ -9,6 +9,7 @@ import app.tarn.core.Section
 import app.tarn.core.buildSections
 import app.tarn.data.Backdrop
 import app.tarn.data.Background
+import app.tarn.data.BackgroundStore
 import app.tarn.data.NotificationListener
 import app.tarn.data.Preview
 import app.tarn.data.Settings
@@ -75,10 +76,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     val screen = MutableStateFlow(Screen.HOME)
 
-    val backdrop: StateFlow<Backdrop?> = tarn.settings.settings
+    private val picture = tarn.settings.settings
         .map { if (it.background == Background.PICTURE) it.picture else null }
         .distinctUntilChanged()
         .mapLatest { name -> name?.let { tarn.backgrounds.load(it) } }
+
+    val backdrop: StateFlow<Backdrop?> =
+        combine(picture, tarn.settings.settings.map { it.frostBlur }.distinctUntilChanged()) { picture, blur -> picture to blur }
+            .mapLatest { (picture, blur) -> picture?.let { BackgroundStore.backdropOf(it, blur) } }
+            .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Makes the picture at [source] the background. */

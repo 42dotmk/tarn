@@ -1,5 +1,7 @@
 package app.tarn.core
 
+import kotlin.math.roundToInt
+
 /** Blurs [pixels] (opaque ARGB, [width] by [height]) in place. Three box passes come close to a Gaussian. */
 fun boxBlur(pixels: IntArray, width: Int, height: Int, radius: Int) {
     val line = IntArray(maxOf(width, height))
@@ -28,6 +30,19 @@ fun boxBlur(pixels: IntArray, width: Int, height: Int, radius: Int) {
         for (y in 0 until height) pass(y * width, 1, width)
         for (x in 0 until width) pass(x, width, height)
     }
+}
+
+/** How to blur a picture: shrink it to [side] on its longer side, then blur by [radius]. */
+data class BlurPlan(val side: Int, val radius: Int)
+
+/**
+ * A blur of [percent] strength. Strong blurs work on a tiny copy, which costs next to nothing and still
+ * looks smooth when stretched back up. Weak ones need a larger copy to keep some detail.
+ */
+fun blurPlan(percent: Int): BlurPlan {
+    val spread = percent * 0.0006f // as a share of the picture's longer side
+    val side = (5.5f / spread).toInt().coerceIn(1, 800)
+    return BlurPlan(side, (side * spread - 0.5f).roundToInt().coerceAtLeast(1))
 }
 
 /** The brightness of a picture on a coarse [side] by [side] grid, whatever the picture's [aspect] (width over height). */

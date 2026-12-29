@@ -1,17 +1,23 @@
 package app.tarn.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -20,15 +26,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,11 +48,15 @@ import app.tarn.BuildConfig
 import app.tarn.LauncherState
 import app.tarn.R
 import app.tarn.core.AppEntry
+import app.tarn.data.Backdrop
 import app.tarn.data.Background
 import app.tarn.data.Brightness
+import app.tarn.data.FROST_BLURS
+import app.tarn.data.FROST_WIDTHS
 import app.tarn.data.ItemSize
 import app.tarn.data.Palette
 import app.tarn.data.Settings
+import kotlin.math.roundToInt
 
 @Composable
 internal fun PaneTitle(title: String, onBack: () -> Unit) {
@@ -112,8 +127,52 @@ private fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, selecte
 }
 
 @Composable
+private fun PercentRow(title: String, value: Int, range: IntRange, step: Int, onChange: (Int) -> Unit) = Column(Modifier.fillMaxWidth().then(rowPadding)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Labels(title, null, Modifier.weight(1f))
+        Text("$value%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Slider(
+        value = value.toFloat(),
+        onValueChange = { raw ->
+            val chosen = (raw / step).roundToInt() * step
+            if (chosen != value) onChange(chosen)
+        },
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        modifier = Modifier.semantics { contentDescription = title },
+    )
+}
+
+/** The home screen in miniature, since the settings themselves are frosted all over. */
+@Composable
+private fun FrostPreview(settings: Settings, backdrop: Backdrop) {
+    val colors = MaterialTheme.colorScheme
+    val screen = LocalWindowInfo.current.containerSize
+    Box(
+        rowPadding
+            .height(200.dp)
+            .aspectRatio(screen.width / screen.height.toFloat(), matchHeightConstraintsFirst = true)
+            .clip(MaterialTheme.shapes.medium)
+            .border(1.dp, colors.outline, MaterialTheme.shapes.medium),
+    ) {
+        FrostedPicture(settings, backdrop, home = true)
+        // Stand-ins for the app names.
+        Column(
+            Modifier
+                .align(if (settings.railOnLeft) AbsoluteAlignment.BottomRight else AbsoluteAlignment.BottomLeft)
+                .fillMaxWidth(0.86f)
+                .padding(start = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(0.42f, 0.55f, 0.36f, 0.5f).forEach { Box(Modifier.fillMaxWidth(it).height(5.dp).background(colors.onBackground, CircleShape)) }
+        }
+    }
+}
+
+@Composable
 fun SettingsPane(
     state: LauncherState,
+    backdrop: Backdrop?,
     isDefaultHome: Boolean,
     previewsAllowed: Boolean,
     onChange: ((Settings) -> Settings) -> Unit,
@@ -180,6 +239,11 @@ fun SettingsPane(
         if (s.background == Background.PICTURE) {
             SwitchRow(stringResource(R.string.frosted), stringResource(R.string.frosted_body), s.frosted) { on ->
                 onChange { it.copy(frosted = on) }
+            }
+            if (s.frosted) {
+                if (backdrop != null) FrostPreview(s, backdrop)
+                PercentRow(stringResource(R.string.frost_width), s.frostWidth, FROST_WIDTHS, 5) { value -> onChange { it.copy(frostWidth = value) } }
+                PercentRow(stringResource(R.string.frost_blur), s.frostBlur, FROST_BLURS, 10) { value -> onChange { it.copy(frostBlur = value) } }
             }
             SwitchRow(stringResource(R.string.picture_grey), stringResource(R.string.picture_grey_body), s.pictureInGrey) { on ->
                 onChange { it.copy(pictureInGrey = on) }

@@ -35,6 +35,10 @@ data class Settings(
     val pictureInGrey: Boolean = false,
     /** Frosted glass over the picture behind the clock and app names. */
     val frosted: Boolean = true,
+    /** How much of the screen's width is frosted, in percent. */
+    val frostWidth: Int = 70,
+    /** How strong the blur is, in percent. */
+    val frostBlur: Int = 60,
     val railOnLeft: Boolean = false,
     val favourites: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
@@ -51,6 +55,9 @@ data class Settings(
         return if (from < 0 || from + step !in widgets.indices) this else copy(widgets = widgets.withMoved(from, from + step))
     }
 }
+
+val FROST_WIDTHS = 20..100
+val FROST_BLURS = 10..100
 
 /** Settings, kept in one JSON document so that a change is written all at once. */
 class SettingsStore(context: Context) {
@@ -96,6 +103,8 @@ class SettingsStore(context: Context) {
             .putOpt("picture", s.picture)
             .put("pictureInGrey", s.pictureInGrey)
             .put("frosted", s.frosted)
+            .put("frostWidth", s.frostWidth)
+            .put("frostBlur", s.frostBlur)
             .put("railOnLeft", s.railOnLeft)
             .put("favourites", JSONArray(s.favourites))
             .put("hidden", JSONArray(s.hidden))
@@ -119,6 +128,8 @@ class SettingsStore(context: Context) {
                 picture = json.optString("picture").ifEmpty { null },
                 pictureInGrey = json.optBoolean("pictureInGrey", base.pictureInGrey),
                 frosted = json.optBoolean("frosted", base.frosted),
+                frostWidth = json.optInt("frostWidth", base.frostWidth).coerceIn(FROST_WIDTHS),
+                frostBlur = json.optInt("frostBlur", base.frostBlur).coerceIn(FROST_BLURS),
                 railOnLeft = json.optBoolean("railOnLeft", base.railOnLeft),
                 favourites = json.optJSONArray("favourites").strings(),
                 hidden = json.optJSONArray("hidden").strings().toSet(),

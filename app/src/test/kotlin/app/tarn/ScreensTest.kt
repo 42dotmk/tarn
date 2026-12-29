@@ -49,7 +49,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -279,7 +281,7 @@ class ScreensTest {
     }
 
     @Test fun `frosted picture`() {
-        backdrop = BackgroundStore.backdropOf(forest())
+        backdrop = BackgroundStore.backdropOf(forest(), 60)
         settings = settings.copy(background = Background.PICTURE, picture = "x.jpg", brightness = Brightness.LIGHT)
         show()
         shot("frost-light")
@@ -292,14 +294,29 @@ class ScreensTest {
         screen = Screen.APPS
         compose.waitForIdle()
         shot("frost-apps")
+        settings = settings.copy(pictureInGrey = false, railOnLeft = false, brightness = Brightness.LIGHT, frostWidth = 40, frostBlur = 20)
+        backdrop = BackgroundStore.backdropOf(forest(), 20)
+        screen = Screen.HOME
+        compose.waitForIdle()
+        shot("frost-narrow")
+        settings = settings.copy(frostWidth = 100, frostBlur = 100)
+        backdrop = BackgroundStore.backdropOf(forest(), 100)
+        compose.waitForIdle()
+        shot("frost-full")
         screen = Screen.SETTINGS
         compose.waitForIdle()
+        compose.onNodeWithContentDescription("Frosted width").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(56f) }
+        assertEquals(55, settings.frostWidth)
+        compose.onNodeWithContentDescription("Blur strength").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(33f) }
+        assertEquals(30, settings.frostBlur)
+        compose.waitForIdle()
+        shot("frost-settings")
         compose.onNodeWithText("Frosted glass").performScrollTo().performClick()
         assertEquals(false, settings.frosted)
     }
 
     @Test fun `picture backgrounds`() {
-        backdrop = BackgroundStore.backdropOf(landscape())
+        backdrop = BackgroundStore.backdropOf(landscape(), 60)
         settings = settings.copy(background = Background.PICTURE, picture = "x.jpg", frosted = false)
         show()
         shot("picture-colour")
@@ -711,12 +728,12 @@ class SettingsStoreTest {
             toggleHidden("b")
             rename("c", " Camera roll ")
             update { it.copy(widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false) }
-            update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, frosted = false) }
+            update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, frosted = false, frostWidth = 45, frostBlur = 20) }
             update { it.copy(palette = Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true) }
         }
         val restored = SettingsStore(context).settings.value
         assertEquals(
-            Settings(Palette.LAKE, frosted = false, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false),
+            Settings(Palette.LAKE, frosted = false, frostWidth = 45, frostBlur = 20, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false),
             restored,
         )
     }
@@ -740,9 +757,8 @@ class BackgroundStoreTest {
         store.keepOnly(second)
         assertEquals(null, store.load(first))
         val loaded = checkNotNull(store.load(second))
-        assertTrue(loaded.image.width in 2400..3000 && loaded.image.width == loaded.image.height * 2)
-        assertEquals(1f, loaded.greys.range(0.5f).first, 0.01f)
-        assertTrue(loaded.frosted.width == 160)
+        assertTrue(loaded.width in 2400..3000 && loaded.width == loaded.height * 2)
+        assertEquals(1f, BackgroundStore.backdropOf(loaded, 60).frostedGreys.range(0.5f).first, 0.01f)
     }
 
     @Test fun `a file that is not a picture is refused`() = runBlocking {

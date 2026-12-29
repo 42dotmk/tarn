@@ -120,7 +120,7 @@ fun LauncherRoot(
                 }
                 Screen.SEARCH -> SearchPane(state, host::open, openMenu, openReply, host::searchWeb, { onScreen(Screen.HOME) }, covered = menuFor != null || replyFor != null)
                 Screen.SETTINGS -> SettingsPane(
-                    state, isDefaultHome, previewsAllowed, host::change, host::makeDefaultHome, host::openPreviewAccess, host::choosePicture,
+                    state, backdrop, isDefaultHome, previewsAllowed, host::change, host::makeDefaultHome, host::openPreviewAccess, host::choosePicture,
                     onFavourites = { onScreen(Screen.FAVOURITES) },
                     onWidgets = { onScreen(Screen.WIDGETS) },
                     onUnhide = host::toggleHidden,

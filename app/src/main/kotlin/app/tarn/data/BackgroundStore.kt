@@ -14,7 +14,9 @@ import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
+import app.tarn.core.BlurPlan
 import app.tarn.core.GreyGrid
+import app.tarn.core.blurPlan
 import app.tarn.core.boxBlur
 import java.io.File
 import kotlin.math.max
@@ -50,10 +52,7 @@ class BackgroundStore(private val context: Context) {
         folder.listFiles().orEmpty().filter { it.name != name }.forEach { it.delete() }
     }
 
-    suspend fun load(name: String): Backdrop? = withContext(Dispatchers.IO) {
-        val bitmap = BitmapFactory.decodeFile(File(folder, name).path) ?: return@withContext null
-        backdropOf(bitmap)
-    }
+    suspend fun load(name: String): Bitmap? = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(File(folder, name).path) }
 
     @RequiresApi(Build.VERSION_CODES.P)
     private fun decode(source: Uri): Bitmap =
@@ -88,23 +87,21 @@ class BackgroundStore(private val context: Context) {
     companion object {
         private const val MAX_SIDE = 2400
 
-        /** Blurred this small, the picture also needs little memory. It is smooth enough to be stretched back up. */
-        private const val FROSTED_SIDE = 160
-        private const val FROSTED_RADIUS = 5
         private const val GRID = 48
 
-        fun backdropOf(bitmap: Bitmap): Backdrop {
-            val frosted = frost(bitmap)
+        /** Prepares a picture for drawing, frosted at [blur] percent. Slow enough to keep off the main thread. */
+        fun backdropOf(bitmap: Bitmap, blur: Int): Backdrop {
+            val frosted = frost(bitmap, blurPlan(blur))
             return Backdrop(bitmap.asImageBitmap(), frosted.asImageBitmap(), greysOf(bitmap), greysOf(frosted))
         }
 
-        private fun frost(bitmap: Bitmap): Bitmap {
-            val scale = minOf(1f, FROSTED_SIDE / max(bitmap.width, bitmap.height).toFloat())
+        private fun frost(bitmap: Bitmap, plan: BlurPlan): Bitmap {
+            val scale = minOf(1f, plan.side / max(bitmap.width, bitmap.height).toFloat())
             val width = (bitmap.width * scale).roundToInt().coerceAtLeast(1)
             val height = (bitmap.height * scale).roundToInt().coerceAtLeast(1)
             val pixels = IntArray(width * height)
             bitmap.scale(width, height).getPixels(pixels, 0, width, 0, 0, width, height)
-            boxBlur(pixels, width, height, FROSTED_RADIUS)
+            boxBlur(pixels, width, height, plan.radius)
             return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
         }
 
