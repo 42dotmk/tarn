@@ -71,6 +71,17 @@
     <string name="frost_real">Get a real blur</string>
     <string name="frost_real_body">Pick your wallpaper image here, and Tarn blurs it itself.</string>
     <string name="version">Tarn %1$s</string>
+    <string name="settings_phone">Whole phone</string>
+    <string name="grey_phone">Black and white phone</string>
+    <string name="grey_phone_body">Shows every app in greys. Photos and screenshots keep their colours. Turn this off before you uninstall Tarn.</string>
+    <string name="grey_phone_locked">Shows every app in greys. Needs a one-time set-up from a computer.</string>
+    <string name="grey_steps">1. On the phone, open Settings, About phone, Software information and tap Build number seven times.\n2. In Settings, Developer options, turn on USB debugging. If it is greyed out on a Samsung, turn off Auto Blocker first, under Security and privacy.\n3. On the computer, install Android’s platform-tools, connect the phone by cable and accept the prompt on the phone.\n4. Run this on the computer. The switch then appears here. You can turn USB debugging off again.</string>
+    <string name="grey_send">Send the command to yourself</string>
+    <string name="in_colour">Apps in colour</string>
+    <string name="in_colour_none">None yet. Pick the ones that need it, such as the camera.</string>
+    <string name="in_colour_limits">These show in colour when you open them from Tarn. If you switch apps through recents or a notification, the screen stays as it was until you go back to the home screen.</string>
+    <string name="action_in_colour">Keep in colour</string>
+    <string name="action_in_grey">Show in greys</string>
     <string name="picture_preview">Preview of the home screen</string>
     <string name="picture_drag">Drag the preview to move the picture. Zoom in for more room.</string>
     <string name="picture_left">Move picture left</string>

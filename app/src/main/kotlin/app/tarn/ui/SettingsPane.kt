@@ -40,6 +40,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import android.content.Intent
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import app.tarn.data.PhoneGrey
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -225,6 +232,10 @@ fun SettingsPane(
     onFavourites: () -> Unit,
     onWidgets: () -> Unit,
     onUnhide: (AppEntry) -> Unit,
+    greyAllowed: Boolean,
+    onGreyPhone: (Boolean) -> Unit,
+    onCheckGreyAccess: () -> Unit,
+    onInColour: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -319,6 +330,21 @@ fun SettingsPane(
             LinkRow(stringResource(R.string.picture_change), null, onChoosePicture)
         }
 
+        GroupTitle(stringResource(R.string.settings_phone))
+        if (greyAllowed) {
+            SwitchRow(stringResource(R.string.grey_phone), stringResource(R.string.grey_phone_body), s.greyPhone, onGreyPhone)
+            if (s.greyPhone) LinkRow(
+                stringResource(R.string.in_colour),
+                if (s.inColour.isEmpty()) stringResource(R.string.in_colour_none)
+                else state.apps.filter { it.key in s.inColour }.joinToString { it.label },
+                onInColour,
+            )
+        } else {
+            var settingUp by remember { mutableStateOf(false) }
+            LinkRow(stringResource(R.string.grey_phone), stringResource(R.string.grey_phone_locked)) { settingUp = !settingUp }
+            if (settingUp) GreySetUp(onCheckGreyAccess)
+        }
+
         GroupTitle(stringResource(R.string.settings_home))
         LinkRow(stringResource(R.string.settings_favourites), stringResource(R.string.settings_favourites_body, state.favourites.size), onFavourites)
         LinkRow(
@@ -365,6 +391,50 @@ fun SettingsPane(
         )
     }
 }
+
+/** How to grant the permission from a computer. While this shows, it keeps looking whether that has happened. */
+@Composable
+private fun GreySetUp(onCheck: () -> Unit) = Column(Modifier.padding(horizontal = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val context = LocalContext.current
+    val check by rememberUpdatedState(onCheck)
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            check()
+        }
+    }
+    Text(stringResource(R.string.grey_steps), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SelectionContainer {
+        Text(
+            PhoneGrey.COMMAND,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium).padding(14.dp),
+        )
+    }
+    TextButton({
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, PhoneGrey.COMMAND)
+        context.startActivity(Intent.createChooser(send, null))
+    }) { Text(stringResource(R.string.grey_send)) }
+}
+
+/** Picks the apps that stay in colour while the phone is grey. */
+@Composable
+fun ColourPane(state: LauncherState, onToggle: (AppEntry) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) =
+    LazyColumn(modifier.fillMaxSize()) {
+        item { PaneTitle(stringResource(R.string.in_colour), onBack) }
+        item {
+            Text(
+                stringResource(R.string.in_colour_limits),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 28.dp, end = 28.dp, bottom = 12.dp),
+            )
+        }
+        items(state.sections.flatMap { it.apps }, key = { it.key }) { app ->
+            PickRow(app, state.settings, app.key in state.settings.inColour, { onToggle(app) }, Modifier) {}
+        }
+    }
 
 @Composable
 fun FavouritesPane(

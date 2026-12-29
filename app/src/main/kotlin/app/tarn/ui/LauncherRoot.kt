@@ -45,6 +45,9 @@ interface LauncherHost : AppActions {
     fun makeDefaultHome()
     fun openPreviewAccess()
     fun openAndroidSettings()
+    fun turnPhoneGrey(on: Boolean)
+    /** Looks again whether the permission for that has been granted. */
+    fun checkGreyAccess()
     fun choosePicture()
     fun change(change: (Settings) -> Settings)
     fun moveFavourite(app: AppEntry, step: Int)
@@ -66,6 +69,7 @@ fun LauncherRoot(
     previewsAllowed: Boolean,
     homePresses: Int,
     host: LauncherHost,
+    greyAllowed: Boolean = false,
     onScreen: (Screen) -> Unit,
 ) = TarnTheme(state.settings) {
     val colors = MaterialTheme.colorScheme
@@ -99,7 +103,7 @@ fun LauncherRoot(
     var area by remember { mutableStateOf<LayoutCoordinates?>(null) }
     BackHandler {
         editingWidget = null
-        onScreen(if (screen == Screen.FAVOURITES || screen == Screen.WIDGETS) Screen.SETTINGS else Screen.HOME)
+        onScreen(if (screen == Screen.FAVOURITES || screen == Screen.WIDGETS || screen == Screen.COLOUR) Screen.SETTINGS else Screen.HOME)
     }
 
     CompositionLocalProvider(LocalContentColor provides colors.onBackground, LocalTouchKeepers provides keepers) {
@@ -180,9 +184,14 @@ fun LauncherRoot(
                     onFavourites = { onScreen(Screen.FAVOURITES) },
                     onWidgets = { onScreen(Screen.WIDGETS) },
                     onUnhide = host::toggleHidden,
+                    greyAllowed = greyAllowed,
+                    onGreyPhone = host::turnPhoneGrey,
+                    onCheckGreyAccess = host::checkGreyAccess,
+                    onInColour = { onScreen(Screen.COLOUR) },
                     onBack = { onScreen(Screen.HOME) },
                 )
                 Screen.WIDGETS -> WidgetPicker(state.settings, host::addWidget, { onScreen(Screen.SETTINGS) })
+                Screen.COLOUR -> ColourPane(state, host::toggleInColour, { onScreen(Screen.SETTINGS) })
                 Screen.FAVOURITES -> FavouritesPane(state, host::toggleFavourite, host::moveFavourite, { onScreen(Screen.SETTINGS) })
             }
         }

@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Screen { HOME, APPS, SEARCH, SETTINGS, FAVOURITES, WIDGETS }
+enum class Screen { HOME, APPS, SEARCH, SETTINGS, FAVOURITES, WIDGETS, COLOUR }
 
 data class LauncherState(
     val loaded: Boolean = false,

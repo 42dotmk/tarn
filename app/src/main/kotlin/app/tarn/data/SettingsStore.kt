@@ -48,6 +48,9 @@ data class Settings(
     val widgets: List<WidgetSlot> = emptyList(),
     /** Applies in the monochrome theme only. */
     val widgetsInGrey: Boolean = true,
+    /** Shows every app on the phone in greys, except those in [inColour]. */
+    val greyPhone: Boolean = false,
+    val inColour: Set<String> = emptySet(),
 ) {
     fun withWidgetHeight(id: Int, height: Int) =
         copy(widgets = widgets.map { if (it.id == id) it.copy(height = height) else it })
@@ -87,6 +90,9 @@ class SettingsStore(context: Context) {
     fun toggleHidden(key: String) =
         update { it.copy(hidden = if (key in it.hidden) it.hidden - key else it.hidden + key) }
 
+    fun toggleInColour(key: String) =
+        update { it.copy(inColour = if (key in it.inColour) it.inColour - key else it.inColour + key) }
+
     fun rename(key: String, label: String) = update {
         val name = label.trim()
         it.copy(customLabels = if (name.isEmpty()) it.customLabels - key else it.customLabels + (key to name))
@@ -118,6 +124,8 @@ class SettingsStore(context: Context) {
             .put("customLabels", JSONObject(s.customLabels))
             .put("widgets", JSONArray(s.widgets.map { JSONObject().put("id", it.id).put("height", it.height) }))
             .put("widgetsInGrey", s.widgetsInGrey)
+            .put("greyPhone", s.greyPhone)
+            .put("inColour", JSONArray(s.inColour))
             .toString()
 
         fun decode(text: String?): Settings {
@@ -152,6 +160,8 @@ class SettingsStore(context: Context) {
                     List(list.length()) { list.getJSONObject(it) }.map { WidgetSlot(it.getInt("id"), it.getInt("height")) }
                 }.orEmpty(),
                 widgetsInGrey = json.optBoolean("widgetsInGrey", base.widgetsInGrey),
+                greyPhone = json.optBoolean("greyPhone"),
+                inColour = json.optJSONArray("inColour").strings().toSet(),
             )
         }
 

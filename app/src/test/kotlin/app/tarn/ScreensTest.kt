@@ -9,7 +9,9 @@ import android.app.PendingIntent
 import android.app.role.RoleManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
+import android.Manifest
 import android.content.ComponentName
+import android.provider.Settings.Secure
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
@@ -99,6 +101,7 @@ import app.tarn.data.sendReply
 import app.tarn.data.NotificationListener
 import app.tarn.data.Palette
 import app.tarn.data.Preview
+import app.tarn.data.PhoneGrey
 import app.tarn.data.Settings
 import app.tarn.data.SettingsStore
 import app.tarn.data.WidgetOffer
@@ -152,6 +155,8 @@ class ScreensTest {
     private var backdrop by mutableStateOf<Backdrop?>(null)
     private var pickerOpened = 0
     private val opened = mutableListOf<String>()
+    private var greyAllowed by mutableStateOf(false)
+    private var greyChecks = 0
 
     private val host = object : LauncherHost {
         override fun open(app: AppEntry) { opened += app.label }
@@ -171,6 +176,9 @@ class ScreensTest {
         override fun reorderFavourites(order: List<String>) = change { it.copy(favourites = it.favourites.reorderedAs(order)) }
         override fun shortcuts(app: AppEntry) = emptyList<ShortcutInfo>()
         override fun openShortcut(app: AppEntry, shortcut: ShortcutInfo) {}
+        override fun turnPhoneGrey(on: Boolean) = change { it.copy(greyPhone = on) }
+        override fun checkGreyAccess() { greyChecks++ }
+        override fun toggleInColour(app: AppEntry) = change { it.copy(inColour = it.inColour + app.key) }
         override fun toggleFavourite(app: AppEntry) = change { it.copy(favourites = it.favourites - app.key) }
         override fun toggleHidden(app: AppEntry) = change { it.copy(hidden = it.hidden + app.key) }
         override fun rename(app: AppEntry, label: String) {}
@@ -256,7 +264,7 @@ class ScreensTest {
         CompositionLocalProvider(LocalIcons provides icons, LocalWidgets provides widgets, LocalWallpaperGlass provides glass) {
             LauncherRoot(
                 launcherState(apps, settings, previews, Locale.ENGLISH), screen,
-                ClockFace("17:42", "Monday 28 December", "07:15"), backdrop, false, false, 0, host,
+                ClockFace("17:42", "Monday 28 December", "07:15"), backdrop, false, false, 0, host, greyAllowed,
             ) { screen = it }
         }
     }
@@ -447,6 +455,29 @@ class ScreensTest {
         shot("framing-settings")
         compose.onNodeWithText("Stretch").performScrollTo().performClick()
         assertTrue(settings.framing.stretch)
+    }
+
+    @Test fun `black and white phone`() {
+        screen = Screen.SETTINGS
+        show()
+        compose.onNodeWithText("Black and white phone").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1500)
+        compose.onNodeWithText(PhoneGrey.COMMAND).performScrollTo()
+        shot("grey-setup")
+        assertTrue(greyChecks > 0)
+        greyAllowed = true
+        compose.waitForIdle()
+        compose.onNodeWithText(PhoneGrey.COMMAND).assertDoesNotExist()
+        compose.onNodeWithText("Black and white phone").performScrollTo().performClick()
+        assertTrue(settings.greyPhone)
+        compose.onNodeWithText("Apps in colour").performScrollTo().performClick()
+        compose.onNodeWithText("Camera").performClick()
+        assertEquals(setOf(key("Camera")), settings.inColour)
+        shot("grey-apps")
+        screen = Screen.SETTINGS
+        compose.waitForIdle()
+        compose.onNodeWithText("Apps in colour").performScrollTo()
+        shot("grey-settings")
     }
 
     @Test fun `picture backgrounds`() {
@@ -934,11 +965,12 @@ class SettingsStoreTest {
             rename("c", " Camera roll ")
             update { it.copy(widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false) }
             update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20) }
+            update { it.copy(greyPhone = true, inColour = setOf("d")) }
             update { it.copy(palette = Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true) }
         }
         val restored = SettingsStore(context).settings.value
         assertEquals(
-            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false),
+            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false, greyPhone = true, inColour = setOf("d")),
             restored,
         )
     }
@@ -969,5 +1001,57 @@ class BackgroundStoreTest {
     @Test fun `a file that is not a picture is refused`() = runBlocking {
         val source = File(context.cacheDir, "note.txt").apply { writeText("hello") }
         assertEquals(null, BackgroundStore(context).import(Uri.fromFile(source)))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26, 36], application = TarnApp::class)
+class PhoneGreyTest {
+    private val app get() = RuntimeEnvironment.getApplication() as TarnApp
+    private fun read(name: String) = Secure.getInt(app.contentResolver, name, -9)
+    private val correction get() = read(PhoneGrey.ENABLED) to read(PhoneGrey.MODE)
+    private val grey = 1 to PhoneGrey.GREY
+
+    @Test fun `stays off without the permission`() {
+        app.phoneGrey.turn(true)
+        assertEquals(false, app.settings.settings.value.greyPhone)
+        assertEquals(-9 to -9, correction)
+    }
+
+    @Test fun `chosen apps open in colour and home turns grey again`() {
+        shadowOf(app).grantPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
+        app.settings.toggleInColour("camera")
+        app.phoneGrey.turn(true)
+        assertEquals(grey, correction)
+        app.phoneGrey.onOpen("mail")
+        assertEquals(grey, correction)
+        app.phoneGrey.onOpen("camera")
+        assertEquals(0, read(PhoneGrey.ENABLED))
+        app.phoneGrey.onHome()
+        assertEquals(grey, correction)
+        app.phoneGrey.turn(false)
+        assertEquals(0, read(PhoneGrey.ENABLED))
+        app.phoneGrey.onHome()
+        assertEquals(0, read(PhoneGrey.ENABLED))
+    }
+
+    @Test fun `someone's own colour correction comes back`() {
+        shadowOf(app).grantPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
+        Secure.putInt(app.contentResolver, PhoneGrey.ENABLED, 1)
+        Secure.putInt(app.contentResolver, PhoneGrey.MODE, 12)
+        app.phoneGrey.turn(true)
+        app.phoneGrey.onHome()
+        assertEquals(grey, correction)
+        app.phoneGrey.turn(false)
+        assertEquals(1 to 12, correction)
+    }
+
+    @Test fun `switching it off in Android's settings switches it off here`() {
+        shadowOf(app).grantPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
+        app.phoneGrey.turn(true)
+        Secure.putInt(app.contentResolver, PhoneGrey.ENABLED, 0)
+        app.phoneGrey.onHome()
+        assertEquals(false, app.settings.settings.value.greyPhone)
+        assertEquals(0, read(PhoneGrey.ENABLED))
     }
 }

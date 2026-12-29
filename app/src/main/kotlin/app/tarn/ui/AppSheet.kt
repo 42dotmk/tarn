@@ -40,6 +40,7 @@ interface AppActions {
     fun openShortcut(app: AppEntry, shortcut: ShortcutInfo)
     fun toggleFavourite(app: AppEntry)
     fun toggleHidden(app: AppEntry)
+    fun toggleInColour(app: AppEntry)
     fun rename(app: AppEntry, label: String)
     fun openInfo(app: AppEntry)
     fun uninstall(app: AppEntry)
@@ -83,6 +84,10 @@ fun AppSheetContent(app: AppEntry, settings: Settings, actions: AppActions, onDi
         Action(
             stringResource(if (app.key in settings.hidden) R.string.action_unhide else R.string.action_hide),
             then { actions.toggleHidden(app) },
+        )
+        if (settings.greyPhone) Action(
+            stringResource(if (app.key in settings.inColour) R.string.action_in_grey else R.string.action_in_colour),
+            then { actions.toggleInColour(app) },
         )
         Action(stringResource(R.string.action_info), then { actions.openInfo(app) })
         Action(stringResource(R.string.action_uninstall), then { actions.uninstall(app) })

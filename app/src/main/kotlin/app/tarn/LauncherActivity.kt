@@ -51,6 +51,7 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
 
     private var isDefaultHome by mutableStateOf(false)
     private var previewsAllowed by mutableStateOf(false)
+    private var greyAllowed by mutableStateOf(false)
     private val askForRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshAccess() }
 
     private val askForPicture = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { source ->
@@ -84,7 +85,7 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
                 enableEdgeToEdge(bars, bars)
             }
             CompositionLocalProvider(LocalIcons provides iconSource, LocalWidgets provides widgets, LocalWallpaperGlass provides glass) {
-                LauncherRoot(state, screen, rememberClock(), backdrop, isDefaultHome, previewsAllowed, homePresses, this) { model.screen.value = it }
+                LauncherRoot(state, screen, rememberClock(), backdrop, isDefaultHome, previewsAllowed, homePresses, this, greyAllowed) { model.screen.value = it }
             }
         }
     }
@@ -103,6 +104,7 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
 
     override fun onResume() {
         super.onResume()
+        tarn.phoneGrey.onHome()
         tarn.apps.reload()
         refreshAccess()
         offerAsHome()
@@ -125,16 +127,29 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
     private fun refreshAccess() {
         isDefaultHome = holdsHome()
         previewsAllowed = NotificationListener.isAllowed(this)
+        checkGreyAccess()
     }
 
+    override fun checkGreyAccess() {
+        greyAllowed = tarn.phoneGrey.allowed
+    }
+
+    override fun turnPhoneGrey(on: Boolean) = tarn.phoneGrey.turn(on)
+    override fun toggleInColour(app: AppEntry) = tarn.settings.toggleInColour(app.key)
+
     override fun open(app: AppEntry) {
-        if (tarn.apps.open(app, null)) model.screen.value = Screen.HOME else couldNotOpen(app)
+        if (tarn.apps.open(app, null)) opened(app) else couldNotOpen(app)
     }
 
     override fun shortcuts(app: AppEntry): List<ShortcutInfo> = tarn.apps.shortcuts(app)
 
     override fun openShortcut(app: AppEntry, shortcut: ShortcutInfo) {
-        if (tarn.apps.openShortcut(shortcut)) model.screen.value = Screen.HOME else couldNotOpen(app)
+        if (tarn.apps.openShortcut(shortcut)) opened(app) else couldNotOpen(app)
+    }
+
+    private fun opened(app: AppEntry) {
+        tarn.phoneGrey.onOpen(app.key)
+        model.screen.value = Screen.HOME
     }
 
     override fun toggleFavourite(app: AppEntry) = tarn.settings.toggleFavourite(app.key)
