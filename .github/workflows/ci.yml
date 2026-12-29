@@ -1,7 +1,8 @@
 name: Build and release
 
 # Every push and pull request is tested. When a push to main raises versionName in
-# app/build.gradle.kts, that version is also built, signed and published under Releases.
+# app/build.gradle.kts, that version is also built, signed and published under Releases, and
+# uploaded to internal testing on Google Play.
 on:
   push:
     branches: [main]
@@ -47,6 +48,9 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write
+    outputs:
+      new: ${{ steps.version.outputs.new }}
+      name: ${{ steps.version.outputs.name }}
     env:
       GH_TOKEN: ${{ github.token }}
       # Android only installs an update that is signed with the same key as the app it replaces.
@@ -112,3 +116,43 @@ jobs:
           git log --reverse --format='- %s' "${last:+$last..}HEAD" > notes.md
           gh release create "v$version" "tarnview-$version.apk" "tarnview-$version.apk.sha256" \
             --target "$GITHUB_SHA" --title "TarnView $version" --notes-file notes.md
+
+  # Google lets in only runs of this repository's main branch, so there is no key to keep here. The account
+  # may only release this app, and only to testing tracks. store/google-play-setup.sh sets that up.
+  # Started by hand without a new version, it only tests the access.
+  google-play:
+    needs: release
+    if: needs.release.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        if: needs.release.outputs.new
+        with:
+          name: tarnview-${{ needs.release.outputs.name }}-google-play
+          path: bundle
+      - name: Sign in to Google
+        id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          # Neither of these is secret.
+          workload_identity_provider: projects/443862438935/locations/global/workloadIdentityPools/github/providers/tarn
+          service_account: github-uploads@tarnview-uploads-2317b3.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Upload to internal testing
+        if: needs.release.outputs.new
+        env:
+          TOKEN: ${{ steps.google.outputs.access_token }}
+          VERSION: ${{ needs.release.outputs.name }}
+        run: store/upload-to-google-play.sh bundle/*.aab
+      - name: Test the access
+        if: ${{ !needs.release.outputs.new }}
+        env:
+          TOKEN: ${{ steps.google.outputs.access_token }}
+        run: store/upload-to-google-play.sh --check

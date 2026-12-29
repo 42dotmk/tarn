@@ -42,7 +42,8 @@ none. The `previews` build is also the one for Google Play.
 ## Release
 
 Raise `versionCode` and `versionName` in `app/build.gradle.kts` and push to `main`. Once the tests pass, GitHub
-Actions builds the `standard` APK and publishes it. The run also keeps the app bundle for Google Play.
+Actions builds the `standard` APK and publishes it. The run also uploads the app bundle to
+internal testing on Google Play, and keeps a copy with the run. Nothing reaches the public listing by itself.
 
 The signing key is in the `TARNVIEW_KEYSTORE` secret: the password on the first line, then the PKCS12 file in base64.
 To sign a build yourself, set `TARNVIEW_KEYSTORE_FILE` and `TARNVIEW_KEYSTORE_PASSWORD`, then run
