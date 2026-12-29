@@ -28,6 +28,8 @@ jobs:
           cache: gradle
       - name: Test and lint
         run: ./gradlew :core:test :app:testStandardDebugUnitTest :app:lintStandardDebug --parallel --continue
+      - name: Test and lint what only the Google Play build has
+        run: ./gradlew :app:lintPreviewsDebug :app:testPreviewsDebugUnitTest --tests '*asks before reading notifications*'
       - name: Keep the reports of a failed run
         if: failure()
         uses: actions/upload-artifact@v7
@@ -48,7 +50,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       # Android only installs an update that is signed with the same key as the app it replaces.
-      SIGNER: 88598715ff3c009036028c8232f365781986cb7c4b6b385df4a42e0ee9d5bcac
+      SIGNER: 370fce6bed7a009d2282aa08207ce3ae6aaeb72215614119d328271825f5ded2
     steps:
       - uses: actions/checkout@v7
         with:
@@ -56,7 +58,7 @@ jobs:
       - name: See whether this version is new
         id: version
         env:
-          KEYSTORE: ${{ secrets.TARN_KEYSTORE }}
+          KEYSTORE: ${{ secrets.TARNVIEW_KEYSTORE }}
         run: |
           name=$(sed -nE 's/^ *versionName = "([0-9.]+)".*/\1/p' app/build.gradle.kts)
           test -n "$name"
@@ -64,7 +66,7 @@ jobs:
           if git rev-parse -q --verify "refs/tags/v$name" > /dev/null; then
             echo "::notice::Version $name is already released. Raise versionName and versionCode to release again."
           elif [ -z "$KEYSTORE" ]; then
-            echo "::error::Version $name can't be released without the TARN_KEYSTORE secret."
+            echo "::error::Version $name can't be released without the TARNVIEW_KEYSTORE secret."
             exit 1
           else
             echo "new=true" >> "$GITHUB_OUTPUT"
@@ -78,26 +80,35 @@ jobs:
       - name: Build
         if: steps.version.outputs.new
         env:
-          KEYSTORE: ${{ secrets.TARN_KEYSTORE }}
+          KEYSTORE: ${{ secrets.TARNVIEW_KEYSTORE }}
         run: |
-          mkdir -p ~/.android
-          printf %s "$KEYSTORE" | base64 --decode --ignore-garbage > ~/.android/debug.keystore
-          ./gradlew :app:assembleStandardRelease
-          rm ~/.android/debug.keystore
+          # The first line of the secret is the password, the rest is the key file.
+          export TARNVIEW_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          export TARNVIEW_KEYSTORE_PASSWORD="$(printf %s "$KEYSTORE" | head -n 1 | tr -d '[:space:]')"
+          echo "::add-mask::$TARNVIEW_KEYSTORE_PASSWORD"
+          printf %s "$KEYSTORE" | tail -n +2 | base64 --decode --ignore-garbage > "$TARNVIEW_KEYSTORE_FILE"
+          ./gradlew :app:assembleStandardRelease :app:bundlePreviewsRelease --no-configuration-cache
+          rm "$TARNVIEW_KEYSTORE_FILE"
       - name: Check the signature
         if: steps.version.outputs.new
         run: |
-          apk="tarn-${{ steps.version.outputs.name }}.apk"
+          apk="tarnview-${{ steps.version.outputs.name }}.apk"
           cp app/build/outputs/apk/standard/release/app-standard-release.apk "$apk"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --print-certs "$apk" | tee signer.txt
           grep -q "$SIGNER" signer.txt
           sha256sum "$apk" > "$apk.sha256"
+      - name: Keep the bundle for Google Play
+        if: steps.version.outputs.new
+        uses: actions/upload-artifact@v7
+        with:
+          name: tarnview-${{ steps.version.outputs.name }}-google-play
+          path: app/build/outputs/bundle/previewsRelease/app-previews-release.aab
       - name: Publish
         if: steps.version.outputs.new
         run: |
           version="${{ steps.version.outputs.name }}"
           last=$(git describe --tags --abbrev=0 --match 'v*' 2> /dev/null || true)
           git log --reverse --format='- %s' "${last:+$last..}HEAD" > notes.md
-          gh release create "v$version" "tarn-$version.apk" "tarn-$version.apk.sha256" \
-            --target "$GITHUB_SHA" --title "Tarn $version" --notes-file notes.md
+          gh release create "v$version" "tarnview-$version.apk" "tarnview-$version.apk.sha256" \
+            --target "$GITHUB_SHA" --title "TarnView $version" --notes-file notes.md

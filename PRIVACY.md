@@ -1,0 +1,44 @@
+# TarnView privacy policy
+
+Last updated: 29 December 2026
+
+TarnView is a home screen app for Android, published by CodeChem ([codechem.com](https://codechem.com)).
+Questions about privacy: [contact@codechem.com](mailto:contact@codechem.com).
+
+**In short:** TarnView has no internet permission. It has no ads, no analytics and no account, and it sends nothing
+to CodeChem or anyone else.
+
+## What TarnView uses on your phone
+
+- **Your installed apps.** TarnView reads their names, icons and shortcuts to show and open them.
+- **Your notifications, only if you agree.** The Google Play version can show new messages under your apps and let you
+  reply. For that it reads the notifications of all your apps, including who wrote to you and what they wrote, also
+  while TarnView is in the background. It asks you first, and Android asks again. TarnView keeps notifications in memory
+  only while they are in your notifications, and never saves them. When you tap send, your reply goes to the app the
+  message came from, and that app sends it.
+- **A background picture you choose.** TarnView keeps its own copy, reduced to screen size.
+- **Your open apps, only if you switch this on.** TarnView then uses Shizuku, a separate app, to see which apps are open
+  and to close the ones you ask it to. The list isn't saved.
+- **Your phone's colour setting, only if you switch on Black and white phone.**
+
+## What is stored, and where
+
+Your settings, favourites, hidden and renamed apps, widgets and background picture are stored on your phone.
+Android protects this storage from other apps.
+
+If backup is on in your phone's settings, Android may copy these settings and the picture to your own Google account, so
+you can restore them on a new phone. CodeChem has no access to that backup. Notifications are never part of it.
+
+## Sharing
+
+TarnView shares no data. Searching the web, or opening an app, a widget or this page, hands over to other apps, which have
+privacy policies of their own.
+
+## Deleting your data
+
+Uninstalling TarnView, or clearing its storage in Android's settings, deletes what it stored on your phone. Backups
+are managed in your Google account. You can take back notification access at any time in Android's settings.
+
+## Changes
+
+If this policy changes, the new version appears on this page with a new date.

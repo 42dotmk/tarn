@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import app.tarn.data.PhoneGrey
 import kotlinx.coroutines.delay
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import app.tarn.data.Helper
 import androidx.compose.runtime.Composable
@@ -231,6 +232,8 @@ fun SettingsPane(
     onMakeDefault: () -> Unit,
     onPreviewAccess: () -> Unit,
     onChoosePicture: () -> Unit,
+    onAgreeToPreviews: () -> Unit,
+    onPrivacyPolicy: () -> Unit,
     onFavourites: () -> Unit,
     onWidgets: () -> Unit,
     onUnhide: (AppEntry) -> Unit,
@@ -375,11 +378,12 @@ fun SettingsPane(
                 onChange { it.copy(widgetsInGrey = on) }
             }
         }
+        var explaining by remember { mutableStateOf(false) }
         if (BuildConfig.PREVIEWS) LinkRow(
             stringResource(R.string.settings_notifications),
             stringResource(if (previewsAllowed) R.string.settings_notifications_on else R.string.settings_notifications_off),
-            onPreviewAccess,
-        )
+        ) { if (previewsAllowed) onPreviewAccess() else explaining = true }
+        if (explaining) PreviewConsent({ explaining = false; onAgreeToPreviews() }, { explaining = false })
 
         GroupTitle(stringResource(R.string.settings_reach))
         ChoiceRow(
@@ -401,6 +405,8 @@ fun SettingsPane(
                 TextButton({ onUnhide(app) }) { Text(stringResource(R.string.action_unhide)) }
             }
         }
+        GroupTitle(stringResource(R.string.settings_about))
+        LinkRow(stringResource(R.string.privacy), stringResource(R.string.privacy_body), onPrivacyPolicy)
         Text(
             stringResource(R.string.version, BuildConfig.VERSION_NAME),
             style = MaterialTheme.typography.bodyMedium,
@@ -409,6 +415,16 @@ fun SettingsPane(
         )
     }
 }
+
+/** Says what Tarn reads and why, before Android's own page for allowing it. */
+@Composable
+fun PreviewConsent(onAgree: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.previews_ask), style = MaterialTheme.typography.headlineSmall) },
+    text = { Text(stringResource(R.string.previews_ask_body), Modifier.verticalScroll(rememberScrollState())) },
+    confirmButton = { TextButton(onAgree) { Text(stringResource(R.string.agree)) } },
+    dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.not_now)) } },
+)
 
 /** How to grant the permission from a computer. While this shows, it keeps looking whether that has happened. */
 @Composable

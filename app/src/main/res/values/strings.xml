@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tarn</string>
-    <string name="notification_access_label">Tarn message previews</string>
+    <string name="app_name">TarnView</string>
+    <string name="notification_access_label">TarnView message previews</string>
 
     <string name="search_apps">Search apps</string>
-    <string name="settings">Tarn settings</string>
+    <string name="settings">TarnView settings</string>
     <string name="android_settings">Android settings</string>
     <string name="back">Back</string>
     <string name="clear">Clear</string>
@@ -34,14 +34,22 @@
     <string name="cannot_open">%1$s could not be opened</string>
     <string name="cannot_open_action">No app on this phone can do that</string>
 
-    <string name="settings_default">Make Tarn the home app</string>
-    <string name="settings_default_body">Pressing Home will open Tarn. You can switch back in system settings.</string>
+    <string name="settings_default">Make TarnView the home app</string>
+    <string name="settings_default_body">Pressing Home will open TarnView. You can switch back in system settings.</string>
     <string name="settings_home">Home</string>
     <string name="settings_favourites">Favourites</string>
     <string name="settings_favourites_body">%1$d chosen</string>
     <string name="settings_notifications">Message previews</string>
     <string name="settings_notifications_off">Off. Show new messages under your apps and reply to them.</string>
     <string name="settings_notifications_on">On. Messages stay on this phone.</string>
+    <string name="previews_ask">Let TarnView read your notifications?</string>
+    <string name="previews_ask_body">TarnView reads the notifications of all your apps, including who wrote to you and what they wrote, to show new messages under your apps and let you reply from there. It does this whenever notifications arrive, even while TarnView is in the background.\n\nThey are only kept in memory while they are in your notifications. TarnView has no internet access, so it can’t send them anywhere. A reply goes to the app the message came from, when you tap send.\n\nIf you agree, Android asks next. You can take the access back there at any time.</string>
+    <string name="agree">Agree</string>
+    <string name="not_now">Not now</string>
+    <string name="settings_about">About</string>
+    <string name="privacy">Privacy policy</string>
+    <string name="privacy_body">TarnView has no internet access and collects nothing.</string>
+    <string name="privacy_url" translatable="false">https://github.com/42dotmk/tarn/blob/main/PRIVACY.md</string>
     <string name="settings_look">Look</string>
     <string name="palette">Theme</string>
     <string name="palette_mono">Monochrome</string>
@@ -65,15 +73,15 @@
     <string name="background_wallpaper_body">The phone’s wallpaper, dimmed to keep names readable.</string>
     <string name="frosted">Frosted glass</string>
     <string name="frosted_body">Blur what’s behind your apps and keep it sharp at the letter edge.</string>
-    <string name="frosted_unavailable">Your phone isn’t letting Tarn blur the wallpaper, so the glass is milky instead.</string>
+    <string name="frosted_unavailable">Your phone isn’t letting TarnView blur the wallpaper, so the glass is milky instead.</string>
     <string name="frost_width">Frosted width</string>
     <string name="frost_strength">Frost strength</string>
     <string name="frost_real">Get a real blur</string>
-    <string name="frost_real_body">Pick your wallpaper image here, and Tarn blurs it itself.</string>
-    <string name="version">Tarn %1$s</string>
+    <string name="frost_real_body">Pick your wallpaper image here, and TarnView blurs it itself.</string>
+    <string name="version">TarnView %1$s</string>
     <string name="settings_phone">Whole phone</string>
     <string name="grey_phone">Black and white phone</string>
-    <string name="grey_phone_body">Shows every app in greys. Photos and screenshots keep their colours. Turn this off before you uninstall Tarn.</string>
+    <string name="grey_phone_body">Shows every app in greys. Photos and screenshots keep their colours. Turn this off before you uninstall TarnView.</string>
     <string name="grey_phone_locked">Shows every app in greys. Needs a one-time set-up, with Shizuku or from a computer.</string>
     <string name="grey_steps">1. On the phone, open Settings, About phone, Software information and tap Build number seven times.\n2. In Settings, Developer options, turn on USB debugging. If it is greyed out on a Samsung, turn off Auto Blocker first, under Security and privacy.\n3. On the computer, install Android’s platform-tools, connect the phone by cable and accept the prompt on the phone.\n4. Run this on the computer. The switch then appears here. You can turn USB debugging off again.</string>
     <string name="grey_shizuku">Set up with Shizuku</string>
@@ -93,11 +101,11 @@
         <item quantity="one">Closed %1$d app</item>
         <item quantity="other">Closed %1$d apps</item>
     </plurals>
-    <string name="helper_needed">Tarn can’t see open apps</string>
+    <string name="helper_needed">TarnView can’t see open apps</string>
     <string name="helper_unsupported">This needs Android 12 or newer.</string>
-    <string name="helper_missing">Android only lets Tarn do this through Shizuku, a free app. Install it, then come back here.</string>
+    <string name="helper_missing">Android only lets TarnView do this through Shizuku, a free app. Install it, then come back here.</string>
     <string name="helper_stopped">Shizuku isn’t running. Android stops it when the phone restarts. Start it there, then come back here.</string>
-    <string name="helper_not_allowed">Shizuku is running. Allow Tarn to use it.</string>
+    <string name="helper_not_allowed">Shizuku is running. Allow TarnView to use it.</string>
     <string name="helper_ready">Shizuku is running. After the phone restarts, start it again.</string>
     <string name="helper_get">Get Shizuku</string>
     <string name="helper_start">Start Shizuku</string>
@@ -105,7 +113,7 @@
     <string name="grey_send">Send the command to yourself</string>
     <string name="in_colour">Apps in colour</string>
     <string name="in_colour_none">None yet. Pick the ones that need it, such as the camera.</string>
-    <string name="in_colour_limits">These show in colour when you open them from Tarn. If you switch apps through recents or a notification, the screen stays as it was until you go back to the home screen.</string>
+    <string name="in_colour_limits">These show in colour when you open them from TarnView. If you switch apps through recents or a notification, the screen stays as it was until you go back to the home screen.</string>
     <string name="action_in_colour">Keep in colour</string>
     <string name="action_in_grey">Show in greys</string>
     <string name="picture_preview">Preview of the home screen</string>

@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.provider.Settings.Secure
 import android.util.Log
 import androidx.core.content.edit
+import app.tarn.BuildConfig
 
 /**
  * Shows the whole phone in greys through Android's own colour correction. Writing that setting takes a
@@ -72,7 +73,7 @@ class PhoneGrey(private val context: Context, private val settings: SettingsStor
     }.onFailure { Log.w("Tarn", "Could not change the colour correction", it) }.getOrDefault(false)
 
     companion object {
-        const val COMMAND = "adb shell pm grant app.tarn android.permission.WRITE_SECURE_SETTINGS"
+        const val COMMAND = "adb shell pm grant ${BuildConfig.APPLICATION_ID} android.permission.WRITE_SECURE_SETTINGS"
 
         // Android's names for these are hidden from apps, but the settings themselves can be read and written.
         const val ENABLED = "accessibility_display_daltonizer_enabled"
