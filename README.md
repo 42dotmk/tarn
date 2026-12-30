@@ -20,6 +20,23 @@ every other app is one slide along the letter edge away. The letters show while 
 - **Double tap** to turn off the screen, through Shizuku.
 - **Private.** The app has no internet permission. See the [privacy policy](PRIVACY.md).
 
+## Screenshots
+
+With made-up apps and messages.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/home.png" width="250" alt="Home screen with a clock and four favourite apps, one showing a new message"><br>Home screen</td>
+    <td align="center"><img src="docs/screenshots/letters.png" width="250" alt="Finger on the letter C, with the apps under C beside it"><br>Slide along the letters</td>
+    <td align="center"><img src="docs/screenshots/frost.png" width="250" alt="Home screen over a misty forest picture, frosted behind the app names"><br>Your picture, behind frosted glass</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/focus.png" width="250" alt="Home screen showing only four work apps"><br>Work focus</td>
+    <td align="center"><img src="docs/screenshots/reply.png" width="250" alt="Message from Ana with a field to write a reply"><br>Reply from home (Google Play version)</td>
+    <td align="center"><img src="docs/screenshots/left.png" width="250" alt="Home screen mirrored, with apps on the right and buttons on the left"><br>Mirrored, with the letters on the left</td>
+  </tr>
+</table>
+
 ## Download
 
 Get the latest APK from [Releases](https://github.com/42dotmk/tarn/releases/latest), open it on an Android 8.0

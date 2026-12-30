@@ -417,7 +417,7 @@ class ScreensTest {
         assertEquals(false, settings.frosted)
     }
 
-    /** The pictures for the Google Play listing, which can be at most twice as tall as wide. */
+    /** The pictures for the README and the Google Play listing, which can be at most twice as tall as wide. */
     @Config(qualifiers = "w360dp-h640dp-480dpi")
     @Test fun `store pictures`() {
         fun picture(name: String) {
@@ -442,7 +442,9 @@ class ScreensTest {
         picture("3-frost")
         settings = settings.copy(background = Background.PLAIN, brightness = Brightness.DARK).focusStarted(FocusId.WORK)
         picture("5-focus")
-        settings = settings.copy(brightness = Brightness.LIGHT).focusEnded(now)
+        settings = settings.focusEnded(now).copy(railOnLeft = true)
+        picture("6-left")
+        settings = settings.copy(brightness = Brightness.LIGHT, railOnLeft = false)
         compose.onNodeWithContentDescription("Reply in Messages").performClick()
         compose.waitForIdle()
         captureScreenRoboImage("build/shots/store-4-reply.png")
