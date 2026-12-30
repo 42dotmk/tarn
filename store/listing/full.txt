@@ -1,0 +1,24 @@
+TarnView replaces your home screen with the few apps you use every day, within reach of your thumb. Every other app is one slide away.
+
+• Slide along the letter edge and that letter's apps open beside your thumb. Put it on the left or the right.
+• Black, white and greys by default, app icons included. A colour theme is there if you want it.
+• Your own picture or wallpaper, behind frosted glass that clears towards the letter edge.
+• Widgets from your apps, under the clock.
+• Search by part of a name or by initials.
+• New messages under your favourite apps, with replies from the home screen. Optional, and only after you agree.
+• Focus: at work or at night, show only the apps you choose. It can start by itself.
+• Your next appointment under the clock, and contacts in the search. Both optional.
+• Save your setup to a file and bring it back on a new phone.
+• Rename or hide apps, and drag your favourites into order.
+
+PRIVATE BY DESIGN
+TarnView has no internet permission, no ads, no analytics and no account. What you set up stays on your phone, apart from Android's own backup if you use it.
+
+ABOUT CALENDAR AND CONTACTS
+Both are off until you switch them on. TarnView reads them on your phone only and saves none of it. Calling or messaging someone opens your own phone or messaging app.
+
+ABOUT NOTIFICATIONS
+If you switch on message previews, TarnView reads your notifications to show new messages and let you reply. They are kept in memory only and never leave your phone through TarnView.
+
+FOR ADVANCED USERS
+With the separate app Shizuku, TarnView can also mark and close open apps, turn off the screen with a double tap, and show your whole phone in black and white. All are off until you set them up.

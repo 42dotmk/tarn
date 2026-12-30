@@ -150,9 +150,9 @@ jobs:
         env:
           TOKEN: ${{ steps.google.outputs.access_token }}
           VERSION: ${{ needs.release.outputs.name }}
-        run: store/upload-to-google-play.sh bundle/*.aab
+        run: store/google-play.sh upload bundle/*.aab
       - name: Test the access
         if: ${{ !needs.release.outputs.new }}
         env:
           TOKEN: ${{ steps.google.outputs.access_token }}
-        run: store/upload-to-google-play.sh --check
+        run: store/google-play.sh check

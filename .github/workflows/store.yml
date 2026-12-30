@@ -1,0 +1,39 @@
+name: Google Play listing
+
+# Fills in the store listing from store/listing and store/graphics when they change. It publishes nothing.
+on:
+  push:
+    branches: [main]
+    paths: [store/listing/**, store/graphics/**]
+  workflow_dispatch:
+
+concurrency: google-play-listing
+
+jobs:
+  listing:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sign in to Google
+        id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          # Neither of these is secret.
+          workload_identity_provider: projects/443862438935/locations/global/workloadIdentityPools/github/providers/tarn
+          service_account: github-uploads@tarnview-uploads-2317b3.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Show the releases and signing keys
+        env:
+          TOKEN: ${{ steps.google.outputs.access_token }}
+        run: store/google-play.sh check
+      - name: Fill in the listing
+        env:
+          TOKEN: ${{ steps.google.outputs.access_token }}
+        run: store/google-play.sh listing
