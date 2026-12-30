@@ -6,14 +6,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
+import android.telecom.TelecomManager
 import android.util.Log
 import app.tarn.core.AppEntry
+import app.tarn.core.DefaultApps
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +80,17 @@ class AppRepository(private val context: Context) {
                     revision = revisions[it.componentName.packageName] ?: 0,
                 )
             }
+    }
+
+    /** Without a default, Android names its own chooser here, which is never in the app list. */
+    fun defaults(): DefaultApps {
+        fun handler(intent: Intent) =
+            context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        return DefaultApps(
+            phone = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage,
+            browser = handler(Intent(Intent.ACTION_VIEW, Uri.parse("http://")).addCategory(Intent.CATEGORY_BROWSABLE)),
+            mail = handler(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))),
+        )
     }
 
     fun userOf(app: AppEntry): UserHandle? = users.getUserForSerialNumber(app.userSerial)

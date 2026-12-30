@@ -2,6 +2,8 @@ package app.tarn.data
 
 import android.content.Context
 import androidx.core.content.edit
+import app.tarn.core.AppEntry
+import app.tarn.core.DefaultApps
 import app.tarn.core.Focus
 import app.tarn.core.FocusId
 import app.tarn.core.FocusPause
@@ -9,6 +11,7 @@ import app.tarn.core.Framing
 import app.tarn.core.activeFocus
 import app.tarn.core.movedBy
 import app.tarn.core.reorderedAs
+import app.tarn.core.starterFavourites
 import app.tarn.core.toggled
 import app.tarn.core.withMoved
 import java.time.LocalDateTime
@@ -33,7 +36,7 @@ data class WidgetSlot(val id: Int, val height: Int) {
 data class Settings(
     val palette: Palette = Palette.MONO,
     val brightness: Brightness = Brightness.SYSTEM,
-    val itemSize: ItemSize = ItemSize.LARGE,
+    val itemSize: ItemSize = ItemSize.MEDIUM,
     val showIcons: Boolean = true,
     val background: Background = Background.PLAIN,
     /** File name of the chosen picture, kept while another background is showing. */
@@ -105,6 +108,18 @@ class SettingsStore(context: Context) {
     private val state = MutableStateFlow(decode(prefs.getString(KEY, null)))
     val settings: StateFlow<Settings> = state.asStateFlow()
 
+    init {
+        // Nothing saved yet means a fresh install. Kept until the app list is there, even if Tarn is stopped before.
+        if (!prefs.contains(KEY) && !prefs.contains(OFFERED)) prefs.edit { putBoolean(FIRST_START, true) }
+    }
+
+    /** On a fresh install, starts with a few common apps as favourites, unless some were chosen already. */
+    fun addStarters(apps: List<AppEntry>, defaults: DefaultApps) {
+        if (!prefs.getBoolean(FIRST_START, false)) return
+        prefs.edit { remove(FIRST_START) }
+        update { if (it.favourites.isEmpty()) it.copy(favourites = starterFavourites(apps, defaults)) else it }
+    }
+
     /** Whether Tarn has offered to become the home app. It asks by itself only once. */
     var offeredAsHome: Boolean
         get() = prefs.getBoolean(OFFERED, false)
@@ -135,6 +150,7 @@ class SettingsStore(context: Context) {
 
     internal companion object {
         private const val KEY = "settings"
+        private const val FIRST_START = "firstStart"
         private const val OFFERED = "offeredAsHome"
 
         fun encode(s: Settings): String = JSONObject()

@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -134,6 +136,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
+        viewModelScope.launch { tarn.settings.addStarters(tarn.apps.apps.filterNotNull().first(), tarn.apps.defaults()) }
         // Every minute, because a focus can begin or end and the calendar can change.
         viewModelScope.launch {
             combine(tarn.minutes.now, tarn.settings.settings.map { it.nextEvent }.distinctUntilChanged()) { _, wanted -> wanted }

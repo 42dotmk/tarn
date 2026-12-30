@@ -16,6 +16,7 @@ import android.content.ContentValues
 import android.database.MatrixCursor
 import android.provider.Settings.Secure
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.ShortcutInfo
@@ -28,6 +29,7 @@ import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Looper
+import android.telecom.TelecomManager
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -92,6 +94,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import app.tarn.core.AppEntry
 import app.tarn.core.CalendarEvent
+import app.tarn.core.DefaultApps
 import app.tarn.core.Focus
 import app.tarn.core.FocusId
 import app.tarn.core.FocusPause
@@ -99,6 +102,7 @@ import app.tarn.core.Framing
 import app.tarn.core.Person
 import app.tarn.data.Agenda
 import app.tarn.data.AppIcon
+import app.tarn.data.AppRepository
 import app.tarn.data.Backup
 import app.tarn.data.People
 import app.tarn.data.Backdrop
@@ -726,7 +730,7 @@ class ScreensTest {
     }
 
     @Test fun `clock scrolls away with a long list of favourites`() {
-        settings = settings.copy(favourites = apps.take(14).map { it.key })
+        settings = settings.copy(favourites = apps.take(14).map { it.key }, itemSize = ItemSize.LARGE)
         show()
         compose.onNodeWithContentDescription("17:42").assertIsDisplayed()
         shot("home-long-top")
@@ -935,7 +939,7 @@ class ScreensTest {
     }
 
     @Test fun `dragging near the edge scrolls a long list`() {
-        settings = settings.copy(favourites = apps.take(14).map { it.key })
+        settings = settings.copy(favourites = apps.take(14).map { it.key }, itemSize = ItemSize.LARGE)
         show()
         val row = compose.onNodeWithText("Bank")
         compose.mainClock.autoAdvance = false
@@ -1277,6 +1281,37 @@ class HomeOfferTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
 class SettingsStoreTest {
+    private val installed = listOf("com.discord", "com.example", "org.browser", "org.dialer", "com.facebook.orca", "com.whatsapp", "com.samsung.android.calendar", "com.google.android.gm")
+        .map { AppEntry(it, "Main", 0, it) }
+
+    private val defaults = DefaultApps("org.dialer", "org.browser", "com.google.android.gm")
+
+    @Test fun `a fresh install starts in monochrome with common apps, once`() {
+        val context = RuntimeEnvironment.getApplication()
+        assertEquals(Palette.MONO, SettingsStore(context).settings.value.palette)
+        assertEquals(ItemSize.MEDIUM, SettingsStore(context).settings.value.itemSize)
+        // Stopped before the app list was there: the next start still counts as the first.
+        SettingsStore(context).apply {
+            offeredAsHome = true
+            addStarters(installed, defaults)
+            assertEquals(
+                listOf("org.dialer", "com.google.android.gm", "com.samsung.android.calendar", "org.browser", "com.whatsapp", "com.facebook.orca", "com.discord"),
+                settings.value.favourites.map { it.substringBefore('/') },
+            )
+            update { it.copy(favourites = emptyList()) }
+            addStarters(installed, defaults)
+        }
+        SettingsStore(context).addStarters(installed, defaults)
+        assertEquals(emptyList<String>(), SettingsStore(context).settings.value.favourites)
+    }
+
+    @Test fun `an update leaves favourites and size alone`() {
+        val context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("tarn", 0).edit().putString("settings", """{"itemSize":"LARGE"}""").commit()
+        val store = SettingsStore(context).apply { addStarters(installed, defaults) }
+        assertEquals(Settings(itemSize = ItemSize.LARGE), store.settings.value)
+    }
+
     @Test fun `the old wallpaper switch carries over`() {
         val context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences("tarn", 0).edit().putString("settings", """{"showWallpaper":true}""").commit()
@@ -1507,6 +1542,28 @@ class BackupTest {
         assertEquals(false, backup.restore(file))
         assertEquals(false, backup.restore(Uri.fromFile(File(context.cacheDir, "missing.zip"))))
         assertEquals(listOf("a"), store.settings.value.favourites)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26, 36], application = Application::class)
+class DefaultAppsTest {
+    @Test fun `finds the default browser and mail app`() {
+        val context = RuntimeEnvironment.getApplication()
+        fun install(name: String, action: String, scheme: String) {
+            val activity = ComponentName(name, "$name.Main")
+            shadowOf(context.packageManager).addActivityIfNotPresent(activity)
+            shadowOf(context.packageManager).addIntentFilterForActivity(activity, IntentFilter(action).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                addDataScheme(scheme)
+            })
+        }
+        assertEquals(DefaultApps(), AppRepository(context).defaults())
+        install("org.browser", Intent.ACTION_VIEW, "http")
+        install("org.mail", Intent.ACTION_SENDTO, "mailto")
+        shadowOf(context.getSystemService(TelecomManager::class.java)).setDefaultDialerPackage("org.dialer")
+        assertEquals(DefaultApps("org.dialer", "org.browser", "org.mail"), AppRepository(context).defaults())
     }
 }
 
