@@ -12,16 +12,16 @@ fun starterFavourites(apps: List<AppEntry>, defaults: DefaultApps): List<String>
     fun first(vararg names: String?) = names.firstNotNullOfOrNull { name -> own.find { it.packageName == name } }?.key
     return listOfNotNull(
         first(defaults.phone),
+        first("com.google.android.calendar", "com.samsung.android.calendar"),
         first("com.google.android.gm"),
         first(defaults.mail),
-        first("com.google.android.apps.photos", "com.sec.android.gallery3d"),
-        first("com.google.android.calendar", "com.samsung.android.calendar"),
-        first(defaults.browser),
-        first("com.viber.voip"),
         first("com.whatsapp", "com.whatsapp.w4b"),
+        first("com.viber.voip"),
         first("com.facebook.orca"),
-        first("com.instagram.android"),
         first("org.telegram.messenger", "org.telegram.messenger.web"),
+        first("com.instagram.android"),
         first("com.discord"),
+        first(defaults.browser),
+        first("com.google.android.apps.photos", "com.sec.android.gallery3d"),
     ).distinct()
 }

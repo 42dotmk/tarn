@@ -1295,7 +1295,7 @@ class SettingsStoreTest {
             offeredAsHome = true
             addStarters(installed, defaults)
             assertEquals(
-                listOf("org.dialer", "com.google.android.gm", "com.samsung.android.calendar", "org.browser", "com.whatsapp", "com.facebook.orca", "com.discord"),
+                listOf("org.dialer", "com.samsung.android.calendar", "com.google.android.gm", "com.whatsapp", "com.facebook.orca", "com.discord", "org.browser"),
                 settings.value.favourites.map { it.substringBefore('/') },
             )
             update { it.copy(favourites = emptyList()) }
