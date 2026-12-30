@@ -216,8 +216,9 @@ private fun PicturePreview(saved: Settings, backdrop: Backdrop, onMove: (Framing
             Modifier
                 .align(if (settings.railOnLeft) AbsoluteAlignment.BottomRight else AbsoluteAlignment.BottomLeft)
                 .fillMaxWidth(0.86f)
-                .padding(start = 8.dp, bottom = 24.dp),
+                .padding(start = if (settings.railOnLeft) 0.dp else 8.dp, end = if (settings.railOnLeft) 8.dp else 0.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = if (settings.railOnLeft) AbsoluteAlignment.Right else AbsoluteAlignment.Left,
         ) {
             listOf(0.42f, 0.55f, 0.36f, 0.5f).forEach { Box(Modifier.fillMaxWidth(it).height(5.dp).background(colors.onBackground, CircleShape)) }
         }
@@ -411,6 +412,7 @@ fun SettingsPane(
             stringResource(R.string.rail_side),
             listOf(true to stringResource(R.string.side_left), false to stringResource(R.string.side_right)),
             s.railOnLeft,
+            body = stringResource(R.string.rail_side_body),
         ) { choice -> onChange { it.copy(railOnLeft = choice) } }
 
         GroupTitle(stringResource(R.string.settings_hidden))

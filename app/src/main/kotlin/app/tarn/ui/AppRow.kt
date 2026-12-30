@@ -22,15 +22,14 @@ import androidx.compose.material3.Text
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -126,7 +125,7 @@ fun AppRow(
     gestures: Modifier = Modifier,
     preview: Preview? = null,
     onReply: () -> Unit = {},
-    /** Set while the app is open, which a dot shows. Swiping the row to the right closes it. */
+    /** Set while the app is open, which a dot shows. Swiping the row away from its edge of the screen closes it. */
     onClose: (() -> Unit)? = null,
     padding: PaddingValues = PaddingValues(horizontal = 28.dp),
 ) {
@@ -189,7 +188,7 @@ fun AppRow(
     } }
 }
 
-/** Lets a row be pulled to the right. Letting go past a third of its width runs [onClose]. */
+/** Lets a row be pulled away from the side it starts on. Letting go past a third of its width runs [onClose]. */
 @Composable
 private fun SwipeToClose(onClose: (() -> Unit)?, modifier: Modifier, row: @Composable () -> Unit) {
     val view = LocalView.current
@@ -197,10 +196,11 @@ private fun SwipeToClose(onClose: (() -> Unit)?, modifier: Modifier, row: @Compo
     val pulled = remember { Animatable(0f) }
     val close by rememberUpdatedState(onClose)
     val colors = MaterialTheme.colorScheme
+    val away = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Box(
         // A row that can't be closed stays put, but a sideways swipe on it still must not count as a tap.
         modifier.then(
-            Modifier.pointerInput(Unit) {
+            Modifier.pointerInput(away) {
                 var far = false
                 var travelled = 0f
                 fun back() = scope.launch { pulled.animateTo(0f) }
@@ -217,7 +217,7 @@ private fun SwipeToClose(onClose: (() -> Unit)?, modifier: Modifier, row: @Compo
                 ) { change, amount ->
                     change.consume()
                     if (close == null) return@detectHorizontalDragGestures
-                    travelled += amount
+                    travelled += amount * away
                     val to = travelled.coerceIn(0f, size.width * 0.6f)
                     scope.launch { pulled.snapTo(to) }
                     val now = to > size.width / 3f
@@ -232,10 +232,10 @@ private fun SwipeToClose(onClose: (() -> Unit)?, modifier: Modifier, row: @Compo
                 stringResource(R.string.action_close),
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.onBackground,
-                modifier = Modifier.align(AbsoluteAlignment.CenterLeft).absolutePadding(left = 28.dp)
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 28.dp)
                     .graphicsLayer { alpha = (pulled.value / 96.dp.toPx()).coerceIn(0f, 1f) },
             )
         }
-        Box(Modifier.graphicsLayer { translationX = pulled.value }) { row() }
+        Box(Modifier.graphicsLayer { translationX = pulled.value * away }) { row() }
     }
 }

@@ -142,7 +142,7 @@
     <string name="grey_steps">1. On the phone, open Settings, About phone, Software information and tap Build number seven times.\n2. In Settings, Developer options, turn on USB debugging. If it is greyed out on a Samsung, turn off Auto Blocker first, under Security and privacy.\n3. On the computer, install Android’s platform-tools, connect the phone by cable and accept the prompt on the phone.\n4. Run this on the computer. The switch then appears here. You can turn USB debugging off again.</string>
     <string name="grey_shizuku">Set up with Shizuku</string>
     <string name="open_apps">Open apps</string>
-    <string name="open_apps_body">Marks open apps with a dot. Swipe one to the right to close it, or close them all with the power button on the home screen.</string>
+    <string name="open_apps_body">Marks open apps with a dot. Swipe one away from its side of the screen to close it, or close them all with the power button on the home screen.</string>
     <string name="is_open">Open</string>
     <string name="action_close">Close</string>
     <string name="close_all">Close all apps</string>
@@ -192,6 +192,7 @@
     <string name="cannot_open_picture">That picture could not be opened</string>
     <string name="settings_reach">Reach</string>
     <string name="rail_side">Letter edge</string>
+    <string name="rail_side_body">Your apps and the clock take the other side.</string>
     <string name="side_left">Left</string>
     <string name="side_right">Right</string>
     <string name="settings_hidden">Hidden apps</string>

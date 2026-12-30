@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,11 +51,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.tarn.LauncherState
 import app.tarn.R
@@ -150,9 +153,9 @@ fun HomePane(
     val pullSearch = remember { { if (!pickedUp && !editing) search() } }
     var home by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var closing by remember { mutableStateOf(false) }
-    if (closing) CloseAllDialog(state, host) { closing = false }
+    if (closing) NotMirrored { CloseAllDialog(state, host) { closing = false } }
     var ending by remember { mutableStateOf(false) }
-    if (ending) state.focus?.let { focus -> EndFocusDialog(focus, host::endFocus) { ending = false } }
+    if (ending) state.focus?.let { focus -> NotMirrored { EndFocusDialog(focus, host::endFocus) { ending = false } } }
     var widgetArea by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Box(
         modifier
@@ -204,10 +207,14 @@ fun HomePane(
                 Column {
                     ClockHeader(clock, onClock, onDate, state.nextEvent, host::openEvent, state.focus) { ending = true }
                     if (settings.widgets.isNotEmpty()) {
-                        WidgetStack(
-                            settings, editingWidget, { pickedUp = true; onEditWidget(it) }, host,
-                            Modifier.padding(start = 24.dp, bottom = 24.dp).onGloballyPositioned { widgetArea = it }.keepsTouches(),
-                        )
+                        Box(Modifier.padding(start = 24.dp, bottom = 24.dp)) {
+                            NotMirrored {
+                                WidgetStack(
+                                    settings, editingWidget, { pickedUp = true; onEditWidget(it) }, host,
+                                    Modifier.onGloballyPositioned { widgetArea = it }.keepsTouches(),
+                                )
+                            }
+                        }
                     }
                 }
                 when {
@@ -271,13 +278,16 @@ private fun ClockHeader(
     val type = MaterialTheme.typography
     Column(Modifier.padding(start = 24.dp, top = 36.dp, bottom = 24.dp)) {
         // A gap stands in for the colon; screen readers still get the time as it is normally written.
-        Row(
-            Modifier.keepsTouches().clip(MaterialTheme.shapes.large).clickable(onClick = onClock)
-                .clearAndSetSemantics { contentDescription = clock.time },
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            clock.time.split(':', '.').forEach { part ->
-                Text(part, style = type.displayLarge, color = colors.onBackground, maxLines = 1)
+        // Hours come before minutes in every language and on either side.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
+                Modifier.keepsTouches().clip(MaterialTheme.shapes.large).clickable(onClick = onClock)
+                    .clearAndSetSemantics { contentDescription = clock.time },
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                clock.time.split(':', '.').forEach { part ->
+                    Text(part, style = type.displayLarge, color = colors.onBackground, maxLines = 1)
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(start = 4.dp)) {

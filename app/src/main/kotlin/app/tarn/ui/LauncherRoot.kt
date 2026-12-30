@@ -183,24 +183,26 @@ fun LauncherRoot(
                         },
                     )
                     Box(reveal) {
-                        if (screen == Screen.HOME) {
-                            HomePane(
-                                state, clock, host::open, openMenu, openReply, host::reorderFavourites, host::openClock, host::openCalendar,
-                                editingWidget = editingWidget,
-                                onEditWidget = { editingWidget = it },
-                                host = host,
-                                bleed = bleed,
-                                onSearch = { onScreen(Screen.SEARCH) },
-                                onSettings = { onScreen(Screen.SETTINGS) },
-                                lettersShown = revealed,
-                                onChooseFavourites = {
-                                    val focus = state.focus
-                                    if (focus != null) choosingFor = focus.id
-                                    onScreen(if (focus != null) Screen.FOCUS_APPS else Screen.FAVOURITES)
-                                },
-                            )
-                        } else {
-                            AppsPane(state, letter, railTop, railHeight, bleed, host::open, openMenu, openReply, { host.close(listOf(it)) })
+                        Mirrored(state.settings) {
+                            if (screen == Screen.HOME) {
+                                HomePane(
+                                    state, clock, host::open, openMenu, openReply, host::reorderFavourites, host::openClock, host::openCalendar,
+                                    editingWidget = editingWidget,
+                                    onEditWidget = { editingWidget = it },
+                                    host = host,
+                                    bleed = bleed,
+                                    onSearch = { onScreen(Screen.SEARCH) },
+                                    onSettings = { onScreen(Screen.SETTINGS) },
+                                    lettersShown = revealed,
+                                    onChooseFavourites = {
+                                        val focus = state.focus
+                                        if (focus != null) choosingFor = focus.id
+                                        onScreen(if (focus != null) Screen.FOCUS_APPS else Screen.FAVOURITES)
+                                    },
+                                )
+                            } else {
+                                AppsPane(state, letter, railTop, railHeight, bleed, host::open, openMenu, openReply, { host.close(listOf(it)) })
+                            }
                         }
                         DepthRail(
                             sections = state.sections,

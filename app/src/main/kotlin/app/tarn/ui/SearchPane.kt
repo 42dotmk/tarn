@@ -81,18 +81,22 @@ fun SearchPane(
     CloseWithKeyboard(covered, onClose)
 
     Column(modifier.fillMaxSize().imePadding()) {
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
-            if (query.isNotBlank() && results.isEmpty() && people.isEmpty()) {
-                Column(Modifier.padding(start = 28.dp, end = 28.dp, bottom = 12.dp)) {
-                    Text(stringResource(R.string.search_none, query.trim()), style = type.titleMedium, color = colors.onBackground)
-                    TextButton({ onWeb(query.trim()) }) { Text(stringResource(R.string.search_web), style = type.labelLarge) }
+        Box(Modifier.weight(1f)) {
+            Mirrored(state.settings) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+                    if (query.isNotBlank() && results.isEmpty() && people.isEmpty()) {
+                        Column(Modifier.padding(start = 28.dp, end = 28.dp, bottom = 12.dp)) {
+                            Text(stringResource(R.string.search_none, query.trim()), style = type.titleMedium, color = colors.onBackground)
+                            TextButton({ onWeb(query.trim()) }) { Text(stringResource(R.string.search_web), style = type.labelLarge) }
+                        }
+                    }
+                    LazyColumn(reverseLayout = true, modifier = Modifier.fillMaxWidth()) {
+                        items(results, key = { it.key }) { app ->
+                            AppRow(app, state.settings, { onOpen(app) }, { onMenu(app) }, preview = state.previewOf(app), onReply = { onReply(app) }, onClose = { onCloseApp(app) }.takeIf { state.isOpen(app) })
+                        }
+                        items(people, key = { "person ${it.id}" }) { person -> PersonRow(person, state.settings, host) }
+                    }
                 }
-            }
-            LazyColumn(reverseLayout = true, modifier = Modifier.fillMaxWidth()) {
-                items(results, key = { it.key }) { app ->
-                    AppRow(app, state.settings, { onOpen(app) }, { onMenu(app) }, preview = state.previewOf(app), onReply = { onReply(app) }, onClose = { onCloseApp(app) }.takeIf { state.isOpen(app) })
-                }
-                items(people, key = { "person ${it.id}" }) { person -> PersonRow(person, state.settings, host) }
             }
         }
         TextField(

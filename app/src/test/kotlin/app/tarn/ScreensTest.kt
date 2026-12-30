@@ -615,6 +615,41 @@ class ScreensTest {
         assertEquals(listOf("Camera"), opened)
     }
 
+    @Test fun `with the letters on the left everything is mirrored`() {
+        settings = settings.copy(openApps = true, railOnLeft = true, widgets = listOf(WidgetSlot(1, 90)))
+        openNow = setOf(OpenApp("p.camera", 0), OpenApp("p.music", 0))
+        chats = listOf(ana)
+        event = CalendarEvent(1, "Dentist", System.currentTimeMillis() + 60_000, System.currentTimeMillis() + 120_000)
+        show()
+        shot("mirror-home")
+        fun pull(name: String, share: Float) {
+            compose.onNodeWithText(name).performTouchInput {
+                down(center)
+                repeat(10) { moveBy(Offset(1078f * share / 10, 0f)) }
+                up()
+            }
+            compose.waitForIdle()
+        }
+        // To the right is off the screen now, so only the other way closes.
+        pull("Music", 0.1f)
+        assertEquals(emptyList<List<String>>(), closed)
+        pull("Music", -0.45f)
+        assertEquals(listOf(listOf("Music")), closed)
+        compose.onNodeWithContentDescription("Close all apps").performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage("build/shots/mirror-dialog.png")
+        compose.onNodeWithText("Cancel").performClick()
+        screen = Screen.APPS
+        compose.waitForIdle()
+        shot("mirror-apps")
+        people = listOf(Person(1, "a", "Camille Borg", "+356 1"))
+        screen = Screen.SEARCH
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).performTextInput("cam")
+        compose.waitForIdle()
+        shot("mirror-search")
+    }
+
     @Test fun `closing every app asks first`() {
         show()
         compose.onNodeWithContentDescription("Close all apps").assertDoesNotExist()
@@ -805,7 +840,10 @@ class ScreensTest {
         compose.mainClock.advanceTimeBy(100)
         compose.waitForIdle()
         shot("letters-left")
-        assertEquals(with(compose.density) { 28.dp.toPx() }, fromEdge(), 2f)
+        // Everything else swaps sides with them.
+        fun bounds(name: String) = compose.onNodeWithContentDescription(name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(with(compose.density) { 28.dp.toPx() }, bounds(buttons.last()).left, 2f)
+        assertTrue(bounds("17:42").center.x > compose.onRoot().fetchSemanticsNode().size.width / 2)
         tapAt(0.25f)
         assertEquals(1, opened.size)
         tapAt(0.75f)
