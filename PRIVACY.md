@@ -1,6 +1,6 @@
 # TarnView privacy policy
 
-Last updated: 29 December 2026
+Last updated: 30 December 2026
 
 TarnView is a home screen app for Android, published by CodeChem ([codechem.com](https://codechem.com)).
 Questions about privacy: [contact@codechem.com](mailto:contact@codechem.com).
@@ -41,8 +41,8 @@ it, and anyone who can open the file can read which apps you use.
 ## Sharing
 
 TarnView shares no data. Send feedback starts an email to CodeChem in your own mail app, with your TarnView version, phone
-model and Android version filled in. You can change or delete that, and nothing goes out until you send it. Searching the web, or opening an app, a widget or this page, hands over to other apps, which have
-privacy policies of their own.
+model and Android version filled in. You can change or delete that, and nothing goes out until you send it. Searching the
+web, or opening an app, a widget or this page, hands over to other apps, which have privacy policies of their own.
 
 ## Deleting your data
 
