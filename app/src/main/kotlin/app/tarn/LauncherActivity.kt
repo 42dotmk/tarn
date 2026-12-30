@@ -300,6 +300,13 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
         if (!previewsAllowed) openPreviewAccess()
     }
 
+    override fun sendFeedback() {
+        val subject = getString(R.string.version, BuildConfig.VERSION_NAME)
+        // Helps to find a problem. The user sees it in the email and can delete it.
+        val body = "\n\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"
+        start(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${getString(R.string.feedback_address)}?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")))
+    }
+
     override fun openPrivacyPolicy() = start(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.privacy_url))))
 
     /**

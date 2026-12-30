@@ -40,7 +40,8 @@ it, and anyone who can open the file can read which apps you use.
 
 ## Sharing
 
-TarnView shares no data. Searching the web, or opening an app, a widget or this page, hands over to other apps, which have
+TarnView shares no data. Send feedback starts an email to CodeChem in your own mail app, with your TarnView version, phone
+model and Android version filled in. You can change or delete that, and nothing goes out until you send it. Searching the web, or opening an app, a widget or this page, hands over to other apps, which have
 privacy policies of their own.
 
 ## Deleting your data

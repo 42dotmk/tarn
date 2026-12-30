@@ -53,6 +53,8 @@ interface LauncherHost : AppActions {
     /** The user has read what Tarn does with notifications and wants it. */
     fun agreeToPreviews()
     fun openPrivacyPolicy()
+    /** Starts an email in the user's own mail app. */
+    fun sendFeedback()
     fun openAndroidSettings()
     fun turnPhoneGrey(on: Boolean)
     /** Grants the permission for that through Shizuku. */

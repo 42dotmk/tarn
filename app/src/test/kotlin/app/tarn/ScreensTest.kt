@@ -199,6 +199,7 @@ class ScreensTest {
         override fun makeDefaultHome() {}
         override fun openPreviewAccess() { asked += "access" }
         override fun agreeToPreviews() { asked += "agreed" }
+        override fun sendFeedback() { asked += "feedback" }
         override fun openPrivacyPolicy() { asked += "privacy" }
         override fun reply(app: AppEntry, conversation: Conversation, text: String) = replies.add(conversation.key to text)
         override fun addWidget(offer: WidgetOffer) = change { it.copy(widgets = it.widgets + WidgetSlot(9, 100)) }
@@ -1191,6 +1192,10 @@ class LauncherActivityTest {
         assertEquals(android.provider.Settings.ACTION_SETTINGS, shadowOf(compose.activity).nextStartedActivity.action)
         compose.onNodeWithContentDescription("TarnView settings").performClick()
         compose.onNodeWithText("Monochrome").assertIsDisplayed()
+        compose.onNodeWithText("Send feedback").performScrollTo().performClick()
+        val email = shadowOf(compose.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_SENDTO, email.action)
+        assertTrue(email.dataString.orEmpty().startsWith("mailto:contact@codechem.com?subject=TarnView%20"))
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithContentDescription("Search apps").assertIsDisplayed()
     }

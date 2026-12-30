@@ -438,6 +438,7 @@ fun SettingsPane(
             dismissButton = { TextButton({ replacing = false }) { Text(stringResource(R.string.cancel)) } },
         )
         GroupTitle(stringResource(R.string.settings_about))
+        LinkRow(stringResource(R.string.feedback), stringResource(R.string.feedback_body), host::sendFeedback)
         LinkRow(stringResource(R.string.privacy), stringResource(R.string.privacy_body), onPrivacyPolicy)
         Text(
             stringResource(R.string.version, BuildConfig.VERSION_NAME),
