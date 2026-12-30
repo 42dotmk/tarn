@@ -40,6 +40,7 @@ import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import app.tarn.ui.LocalWallpaperGlass
 import app.tarn.ui.WallpaperGlass
+import app.tarn.ui.blursWholeWindow
 import app.tarn.ui.keepBlurWithin
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
@@ -298,6 +299,7 @@ class ScreensTest {
 
     private val glass = object : WallpaperGlass {
         override var available by mutableStateOf(false)
+        override var blursAll by mutableStateOf(false)
         override val greys = 0.55f to 0.8f
         var covered: Triple<Float, Float, Int>? = null
         override fun cover(from: Float, to: Float, radius: Int) {
@@ -510,6 +512,34 @@ class ScreensTest {
         assertEquals(0.6f, glass.covered!!.first, 0.001f)
         assertEquals(150, glass.covered!!.third)
         settings = settings.copy(frosted = false)
+        compose.waitForIdle()
+        assertEquals(0, glass.covered!!.third)
+    }
+
+    @Test fun `wallpaper frost keeps its width where the phone blurs everything`() {
+        assertTrue(blursWholeWindow("OnePlus") && blursWholeWindow("OPPO"))
+        assertEquals(false, blursWholeWindow("samsung"))
+        glass.available = true
+        glass.blursAll = true
+        wallpaper = forest().asImageBitmap()
+        settings = settings.copy(background = Background.WALLPAPER, brightness = Brightness.LIGHT, frostWidth = 40)
+        show()
+        // The phone isn't asked to blur, and the milky glass ends where chosen.
+        assertEquals(0, glass.covered!!.third)
+        shot("wallpaper-own-40")
+        settings = settings.copy(frostWidth = 80)
+        compose.waitForIdle()
+        shot("wallpaper-own-80")
+        screen = Screen.SETTINGS
+        compose.waitForIdle()
+        compose.onNodeWithText("Use the phone’s own blur").performScrollTo().performClick()
+        assertEquals(true, settings.phoneBlur)
+        compose.waitForIdle()
+        assertEquals(90, glass.covered!!.third)
+        shot("wallpaper-own-settings")
+        // Other phones blur by themselves until that is switched off.
+        glass.blursAll = false
+        settings = settings.copy(phoneBlur = false)
         compose.waitForIdle()
         assertEquals(0, glass.covered!!.third)
     }
@@ -1389,7 +1419,7 @@ class SettingsStoreTest {
             toggleHidden("b")
             rename("c", " Camera roll ")
             update { it.copy(widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false) }
-            update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20) }
+            update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, phoneBlur = false) }
             update { it.copy(greyPhone = true, inColour = setOf("d"), openApps = true) }
             update { it.copy(nextEvent = true, people = true, doubleTap = true, focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))) }
             update { s -> s.withFocus(FocusId.WORK) { it.copy(apps = listOf("w"), scheduled = true, days = setOf(2, 4), from = 480, to = 990, grey = true) } }
@@ -1398,7 +1428,7 @@ class SettingsStoreTest {
         val restored = SettingsStore(context).settings.value
         val work = Focus(FocusId.WORK, listOf("w"), true, setOf(2, 4), 480, 990, true)
         assertEquals(
-            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false, greyPhone = true, inColour = setOf("d"), openApps = true, nextEvent = true, people = true, doubleTap = true, focuses = listOf(work, Focus.DEFAULTS[1]), focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))),
+            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, phoneBlur = false, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false, greyPhone = true, inColour = setOf("d"), openApps = true, nextEvent = true, people = true, doubleTap = true, focuses = listOf(work, Focus.DEFAULTS[1]), focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))),
             restored,
         )
     }

@@ -130,6 +130,9 @@
     <string name="frosted">Frosted glass</string>
     <string name="frosted_body">Blur what’s behind your apps and keep it sharp at the letter edge.</string>
     <string name="frosted_unavailable">Your phone isn’t letting TarnView blur the wallpaper, so the glass is milky instead.</string>
+    <string name="frosted_milky">A milky layer behind your apps that clears at the letter edge.</string>
+    <string name="phone_blur">Use the phone’s own blur</string>
+    <string name="phone_blur_body">Some phones blur the whole screen, whatever the width. If yours does, keep this off.</string>
     <string name="frost_width">Frosted width</string>
     <string name="frost_strength">Frost strength</string>
     <string name="frost_real">Get a real blur</string>

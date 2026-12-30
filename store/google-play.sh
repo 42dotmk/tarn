@@ -33,7 +33,8 @@ release() {
   body=$(jq -n --arg name "$VERSION" --arg code "$code" --arg status "$1" \
     '{track: "internal", releases: [{name: $name, versionCodes: [$code], status: $status}]}')
   call PUT "$api/edits/$edit/tracks/internal" -H "$json" -d "$body" > /dev/null &&
-    call POST "$api/edits/$edit:commit" -d '' > /dev/null
+    # Without this, Google cancels a review that is running and starts it over.
+    call POST "$api/edits/$edit:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW" -d '' > /dev/null
 }
 
 upload() {
@@ -46,6 +47,9 @@ upload() {
     release draft
     echo "::warning::Version $VERSION ($code) is waiting as a draft. Roll it out in Play Console, under Internal testing."
   else
+    if grep -qi 'review' "$reply"; then
+      echo "::error::Google is reviewing the app, so $VERSION ($code) was not uploaded. Re-run this job once the review is over."
+    fi
     exit 1
   fi
 }

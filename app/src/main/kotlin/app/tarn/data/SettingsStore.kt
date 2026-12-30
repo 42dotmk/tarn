@@ -49,6 +49,8 @@ data class Settings(
     val frostWidth: Int = 70,
     /** How strong the blur is, in percent. */
     val frostBlur: Int = 60,
+    /** Lets Android blur the wallpaper. Null until chosen: then it depends on the phone. */
+    val phoneBlur: Boolean? = null,
     val railOnLeft: Boolean = false,
     val favourites: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
@@ -169,6 +171,7 @@ class SettingsStore(context: Context) {
             .put("frosted", s.frosted)
             .put("frostWidth", s.frostWidth)
             .put("frostBlur", s.frostBlur)
+            .putOpt("phoneBlur", s.phoneBlur)
             .put("railOnLeft", s.railOnLeft)
             .put("favourites", JSONArray(s.favourites))
             .put("hidden", JSONArray(s.hidden))
@@ -238,6 +241,7 @@ class SettingsStore(context: Context) {
                 frosted = json.optBoolean("frosted", base.frosted),
                 frostWidth = json.optInt("frostWidth", base.frostWidth).coerceIn(FROST_WIDTHS),
                 frostBlur = json.optInt("frostBlur", base.frostBlur).coerceIn(FROST_BLURS),
+                phoneBlur = if (json.has("phoneBlur")) json.optBoolean("phoneBlur") else null,
                 railOnLeft = json.optBoolean("railOnLeft", base.railOnLeft),
                 favourites = json.optJSONArray("favourites").strings(),
                 hidden = json.optJSONArray("hidden").strings().toSet(),

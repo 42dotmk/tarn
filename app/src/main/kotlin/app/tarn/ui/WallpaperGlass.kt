@@ -15,6 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import app.tarn.data.Settings
+import java.util.Locale
 import java.util.function.Consumer
 import kotlin.math.roundToInt
 
@@ -22,6 +24,9 @@ import kotlin.math.roundToInt
 interface WallpaperGlass {
     /** False before Android 12, on phones without this blur, and while battery saver turns it off. */
     val available: Boolean
+
+    /** True on phones that likely blur behind the whole window, even when only a part of it asks for that. */
+    val blursAll: Boolean
 
     /** The brightness of the wallpaper's main colours, from darkest to brightest. */
     val greys: Pair<Float, Float>
@@ -32,9 +37,19 @@ interface WallpaperGlass {
 
 private object NoGlass : WallpaperGlass {
     override val available = false
+    override val blursAll = false
     override val greys = 0f to 1f
     override fun cover(from: Float, to: Float, radius: Int) = Unit
 }
+
+/** Whether the phone blurs the wallpaper. If not, the glass is milky, which follows the chosen width on every phone. */
+fun WallpaperGlass.blursFor(settings: Settings) = available && (settings.phoneBlur ?: !blursAll)
+
+/**
+ * A OnePlus 15 was reported to frost the full width whatever was chosen. These makers share one system.
+ * Nothing in Android tells whether a phone does this, so the settings have a switch as well.
+ */
+fun blursWholeWindow(maker: String) = maker.lowercase(Locale.ROOT) in setOf("oneplus", "oppo", "realme")
 
 val LocalWallpaperGlass = staticCompositionLocalOf<WallpaperGlass> { NoGlass }
 
@@ -42,6 +57,7 @@ val LocalWallpaperGlass = staticCompositionLocalOf<WallpaperGlass> { NoGlass }
 class WindowGlass(private val activity: Activity) : WallpaperGlass {
     override var available by mutableStateOf(false)
         private set
+    override val blursAll = blursWholeWindow(Build.MANUFACTURER)
     override var greys by mutableStateOf(0f to 1f)
         private set
 

@@ -328,13 +328,19 @@ fun SettingsPane(
             }
         }
         if (s.background != Background.PLAIN) {
-            val blurs = s.background == Background.PICTURE || LocalWallpaperGlass.current.available
-            SwitchRow(stringResource(R.string.frosted), stringResource(if (blurs) R.string.frosted_body else R.string.frosted_unavailable), s.frosted) { on ->
+            val glass = LocalWallpaperGlass.current
+            val canBlur = s.background == Background.PICTURE || glass.available
+            val blurs = s.background == Background.PICTURE || glass.blursFor(s)
+            val body = if (blurs) R.string.frosted_body else if (canBlur) R.string.frosted_milky else R.string.frosted_unavailable
+            SwitchRow(stringResource(R.string.frosted), stringResource(body), s.frosted) { on ->
                 onChange { it.copy(frosted = on) }
             }
             if (s.frosted) {
                 PercentRow(stringResource(R.string.frost_width), s.frostWidth, FROST_WIDTHS, 5) { value -> onChange { it.copy(frostWidth = value) } }
                 PercentRow(stringResource(R.string.frost_strength), s.frostBlur, FROST_BLURS, 10) { value -> onChange { it.copy(frostBlur = value) } }
+                if (s.background == Background.WALLPAPER && glass.available) {
+                    SwitchRow(stringResource(R.string.phone_blur), stringResource(R.string.phone_blur_body), blurs) { on -> onChange { it.copy(phoneBlur = on) } }
+                }
                 if (!blurs) LinkRow(stringResource(R.string.frost_real), stringResource(R.string.frost_real_body), onChoosePicture)
             }
         }

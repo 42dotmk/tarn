@@ -131,7 +131,7 @@ private fun FrostedPicture(settings: Settings, picture: Backdrop, home: Boolean)
 
 /**
  * The same for the phone's wallpaper. Android draws this blur, and it ends in a line instead of a fade.
- * Where Android won't blur, the glass is milky instead: a denser shade that hides the detail behind it.
+ * Where Android won't blur, or blurs more than asked, the glass is milky instead: a denser shade that hides the detail behind it.
  */
 @Composable
 private fun FrostedWallpaper(settings: Settings, home: Boolean) {
@@ -145,7 +145,7 @@ private fun FrostedWallpaper(settings: Settings, home: Boolean) {
     fun around(margin: Float) = (darkest - margin).coerceAtLeast(0f) to (brightest + margin).coerceAtMost(1f)
     val names = ((0.7f - reach) / 0.2f).coerceIn(0f, 1f)
     val clearShade = scrimOver(around(0.25f), least = 0f, wanted = 3.0 + 2.0 * names)
-    val blurs = glass.available
+    val blurs = glass.blursFor(settings)
     val milk = 0.45f + 0.005f * settings.frostBlur
     val frostShade = scrimOver(around(if (blurs) 0.1f else 0.25f), least = if (blurs) 0.15f else milk)
     val fullShade = maxOf(frostShade, if (blurs) 0.6f else 0.88f)
