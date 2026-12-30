@@ -765,6 +765,11 @@ class ScreensTest {
     @Test fun `letters show only around a touch on their side`() {
         show()
         shot("letters-hidden")
+        // The buttons sit across from the app names, equally far from the edge.
+        val buttons = listOf("Search apps", "TarnView settings", "Android settings")
+        fun fromEdge() = compose.onRoot().fetchSemanticsNode().size.width -
+            compose.onNodeWithContentDescription(buttons.last(), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.right
+        assertEquals(with(compose.density) { 28.dp.toPx() }, fromEdge(), 2f)
         compose.mainClock.autoAdvance = false
         val row = compose.onNodeWithText("Camera")
         fun tapAt(share: Float) {
@@ -776,6 +781,7 @@ class ScreensTest {
         assertEquals(emptyList<String>(), opened)
         assertEquals(Screen.HOME, screen)
         shot("letters-shown")
+        buttons.forEach { compose.onNodeWithContentDescription(it).assertDoesNotExist() }
         // Once they show, a tap on one opens it.
         compose.onRoot().performTouchInput { down(Offset(width * 0.97f, height * 0.7f)) }
         compose.mainClock.advanceTimeBy(100)
@@ -799,11 +805,18 @@ class ScreensTest {
         compose.mainClock.advanceTimeBy(100)
         compose.waitForIdle()
         shot("letters-left")
+        assertEquals(with(compose.density) { 28.dp.toPx() }, fromEdge(), 2f)
         tapAt(0.25f)
         assertEquals(1, opened.size)
         tapAt(0.75f)
         assertEquals(2, opened.size)
-        // Buttons there keep working.
+        // The buttons come back with the letters gone, and work even where the letters would be.
+        compose.mainClock.advanceTimeBy(4000)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1000)
+        settings = settings.copy(railOnLeft = false)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(100)
         compose.onNodeWithContentDescription("Search apps").performClick()
         compose.mainClock.advanceTimeBy(100)
         assertEquals(Screen.SEARCH, screen)

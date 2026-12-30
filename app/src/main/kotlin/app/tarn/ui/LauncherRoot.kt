@@ -192,6 +192,7 @@ fun LauncherRoot(
                                 bleed = bleed,
                                 onSearch = { onScreen(Screen.SEARCH) },
                                 onSettings = { onScreen(Screen.SETTINGS) },
+                                lettersShown = revealed,
                                 onChooseFavourites = {
                                     val focus = state.focus
                                     if (focus != null) choosingFor = focus.id

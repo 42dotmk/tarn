@@ -6,6 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -112,6 +116,9 @@ internal fun formatTime(context: Context, at: Date): String {
 
 private val IconBarHeight = 72.dp
 
+/** How far app rows stay from the edge of the screen. */
+private val ListMargin = 28.dp
+
 @Composable
 fun HomePane(
     state: LauncherState,
@@ -129,6 +136,7 @@ fun HomePane(
     onSearch: () -> Unit,
     onSettings: () -> Unit,
     onChooseFavourites: () -> Unit,
+    lettersShown: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -178,16 +186,16 @@ fun HomePane(
                     change.consume()
                     travelled += amount
                 }
-            }
-            .absolutePadding(
-                left = if (settings.railOnLeft) RailWidth else 0.dp,
-                right = if (settings.railOnLeft) 0.dp else RailWidth,
-            ),
+            },
     ) {
         // The clock and favourites scroll as one, behind the icons and system bars to the edges of the screen.
         // When they fit, the favourites rest above the icons, by the thumb.
         var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
-        BoxWithConstraints(Modifier.fillMaxSize().fadingUnderStatusBar(bleed).onGloballyPositioned { viewport = it }) {
+        val besideLetters = Modifier.absolutePadding(
+            left = if (settings.railOnLeft) RailWidth else 0.dp,
+            right = if (settings.railOnLeft) 0.dp else RailWidth,
+        )
+        BoxWithConstraints(besideLetters.fillMaxSize().fadingUnderStatusBar(bleed).onGloballyPositioned { viewport = it }) {
             Column(
                 Modifier.fillMaxWidth().onPullUp(scroll, pullSearch).verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = maxHeight)
                     .padding(top = bleed.top, bottom = bleed.bottom + IconBarHeight),
@@ -218,28 +226,31 @@ fun HomePane(
             }
         }
 
-        // Next to the letter edge, on the side the thumb is.
-        Row(
-            Modifier
-                .align(if (settings.railOnLeft) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.BottomRight)
-                .padding(bottom = bleed.bottom)
-                .height(IconBarHeight)
-                .padding(horizontal = 4.dp)
-                .keepsTouches(),
-            verticalAlignment = Alignment.CenterVertically,
+        // Across from the app names, as far from the edge as they are. The letters need this place while they show.
+        AnimatedVisibility(
+            !lettersShown,
+            Modifier.align(Alignment.BottomEnd).padding(bottom = bleed.bottom),
+            enter = fadeIn(),
+            exit = fadeOut(tween(90)),
         ) {
-            IconButton(onSearch) {
-                Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search_apps), tint = colors.onSurfaceVariant)
-            }
-            IconButton(onSettings) {
-                Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), tint = colors.onSurfaceVariant)
-            }
-            IconButton(host::openAndroidSettings) {
-                Icon(painterResource(R.drawable.ic_android_settings), stringResource(R.string.android_settings), tint = colors.onSurfaceVariant)
-            }
-            if (settings.openApps) {
-                IconButton({ closing = true }) {
-                    Icon(painterResource(R.drawable.ic_power), stringResource(R.string.close_all), tint = colors.onSurfaceVariant)
+            Row(
+                // Each icon sits 12 dp inside its button.
+                Modifier.height(IconBarHeight).padding(end = ListMargin - 12.dp).keepsTouches(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onSearch) {
+                    Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search_apps), tint = colors.onSurfaceVariant)
+                }
+                IconButton(onSettings) {
+                    Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), tint = colors.onSurfaceVariant)
+                }
+                IconButton(host::openAndroidSettings) {
+                    Icon(painterResource(R.drawable.ic_android_settings), stringResource(R.string.android_settings), tint = colors.onSurfaceVariant)
+                }
+                if (settings.openApps) {
+                    IconButton({ closing = true }) {
+                        Icon(painterResource(R.drawable.ic_power), stringResource(R.string.close_all), tint = colors.onSurfaceVariant)
+                    }
                 }
             }
         }

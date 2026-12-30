@@ -94,23 +94,26 @@ fun DepthRail(
                 contentDescription = description
                 onClick(openLabel) { onOpenAll(); true }
             }
-            .pointerInput(sections.size) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
-                    select(railIndexAt(down.position.y, size.height.toFloat(), sections.size))
-                    try {
-                        while (true) {
-                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            if (change.changedToUpIgnoreConsumed()) break
-                            select(railIndexAt(change.position.y, size.height.toFloat(), sections.size))
-                            change.consume()
+            // Hidden letters must let touches through to the buttons beneath them.
+            .then(
+                if (!shown) Modifier else Modifier.pointerInput(sections.size) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        select(railIndexAt(down.position.y, size.height.toFloat(), sections.size))
+                        try {
+                            while (true) {
+                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                if (change.changedToUpIgnoreConsumed()) break
+                                select(railIndexAt(change.position.y, size.height.toFloat(), sections.size))
+                                change.consume()
+                            }
+                        } finally {
+                            release()
                         }
-                    } finally {
-                        release()
                     }
-                }
-            },
+                },
+            ),
     ) {
         // Distances are measured inwards from the screen edge, whichever side that is.
         fun x(fromEdge: Float) = if (onLeft) fromEdge else size.width - fromEdge
