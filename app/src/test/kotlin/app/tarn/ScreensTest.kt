@@ -420,6 +420,7 @@ class ScreensTest {
             shot("store-$name")
         }
         settings = settings.copy(favourites = settings.favourites.take(4))
+            .withFocus(FocusId.WORK) { it.copy(apps = listOf("Email", "Calendar", "Files", "Tasks").map(::key)) }
         chats = listOf(ana)
         show()
         picture("1-home")
@@ -434,7 +435,9 @@ class ScreensTest {
         backdrop = BackgroundStore.backdropOf(forest(), 60)
         settings = settings.copy(background = Background.PICTURE, picture = "x.jpg", brightness = Brightness.LIGHT)
         picture("3-frost")
-        settings = settings.copy(background = Background.PLAIN)
+        settings = settings.copy(background = Background.PLAIN, brightness = Brightness.DARK).focusStarted(FocusId.WORK)
+        picture("5-focus")
+        settings = settings.copy(brightness = Brightness.LIGHT).focusEnded(now)
         compose.onNodeWithContentDescription("Reply in Messages").performClick()
         compose.waitForIdle()
         captureScreenRoboImage("build/shots/store-4-reply.png")

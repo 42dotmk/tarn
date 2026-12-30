@@ -50,7 +50,9 @@ To sign a build yourself, set `TARNVIEW_KEYSTORE_FILE` and `TARNVIEW_KEYSTORE_PA
 
     ./gradlew :app:assembleStandardRelease :app:bundlePreviewsRelease
 
-The texts and pictures for the Google Play listing are in `store`.
+The texts and pictures for the Google Play listing are in `store/listing` and `store/graphics`. Changes to them on `main`
+go to Play Console by themselves, as long as the app is only on internal testing. `store/forms.md` has the answers for
+the forms Google wants filled in by hand.
 
 ## Layout
 
