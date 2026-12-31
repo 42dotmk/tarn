@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -43,6 +42,7 @@ import app.tarn.core.AppEntry
 import app.tarn.core.Drop
 import app.tarn.core.dropFor
 import app.tarn.core.withMoved
+import app.tarn.data.Conversation
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
@@ -72,6 +72,7 @@ fun FavouriteList(
     onMenu: (AppEntry) -> Unit,
     onReply: (AppEntry) -> Unit,
     onClose: (AppEntry) -> Unit,
+    onClear: (List<Conversation>) -> Unit,
     onReorder: (List<String>) -> Unit,
     /** Runs as soon as a favourite is picked up. */
     onHold: () -> Unit,
@@ -187,14 +188,13 @@ fun FavouriteList(
                         preview = state.previewOf(app),
                         onReply = { onReply(app) },
                         onClose = { onClose(app) }.takeIf { state.isOpen(app) },
+                        onClear = onClear,
+                        moreActions = listOfNotNull(
+                            CustomAccessibilityAction(up) { reorder(keys.withMoved(i, i - 1)); true }.takeIf { i > 0 },
+                            CustomAccessibilityAction(down) { reorder(keys.withMoved(i, i + 1)); true }.takeIf { i < apps.lastIndex },
+                        ),
                         gestures = Modifier
-                            .semantics {
-                                onLongClick { menu(); true }
-                                customActions = listOfNotNull(
-                                    CustomAccessibilityAction(up) { reorder(keys.withMoved(i, i - 1)); true }.takeIf { i > 0 },
-                                    CustomAccessibilityAction(down) { reorder(keys.withMoved(i, i + 1)); true }.takeIf { i < apps.lastIndex },
-                                )
-                            }
+                            .semantics { onLongClick { menu(); true } }
                             .pointerInput(app.key) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { at ->

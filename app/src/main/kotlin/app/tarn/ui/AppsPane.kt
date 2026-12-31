@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import app.tarn.LauncherState
 import app.tarn.core.AppEntry
 import app.tarn.core.groupTop
+import app.tarn.data.Conversation
 import kotlin.math.roundToInt
 
 private val HeaderHeight = 44.dp
@@ -46,6 +47,7 @@ fun AppsPane(
     onMenu: (AppEntry) -> Unit,
     onReply: (AppEntry) -> Unit,
     onClose: (AppEntry) -> Unit,
+    onClear: (List<Conversation>) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -103,6 +105,7 @@ fun AppsPane(
                         preview = state.previewOf(app),
                         onReply = { onReply(app) },
                         onClose = { onClose(app) }.takeIf { state.isOpen(app) },
+                        onClear = onClear,
                         modifier = Modifier.alpha(emphasis(selected, i)),
                     )
                 }

@@ -38,7 +38,7 @@ class NotificationListener : NotificationListenerService() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
         val users = getSystemService(UserManager::class.java)
         state.value = active
-            .filter { it.isClearable && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+            .filter { it.isClearable && !it.isGroupSummary }
             .groupBy { previewKey(it.packageName, users.getSerialNumberForUser(it.user)) }
             .mapNotNull { (key, items) ->
                 val conversations = items.sortedByDescending { it.postTime }.mapNotNull { conversationOf(it.key, it.notification) }
@@ -47,6 +47,17 @@ class NotificationListener : NotificationListenerService() {
             }
             .toMap()
     }
+
+    private fun dismiss(keys: Set<String>) {
+        val active = runCatching { activeNotifications }.getOrNull() ?: return
+        val (going, staying) = active.partition { it.key in keys && it.isClearable }
+        // Without its last message, a group would leave an empty heading behind in the notification shade.
+        val groups = going.map { it.groupKey } - staying.filterNot { it.isGroupSummary }.map { it.groupKey }.toSet()
+        val headings = staying.filter { it.isGroupSummary && it.isClearable && it.groupKey in groups }
+        (going + headings).forEach { cancelNotification(it.key) }
+    }
+
+    private val StatusBarNotification.isGroupSummary get() = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
 
     companion object {
         private val state = MutableStateFlow<Map<String, Preview>>(emptyMap())
@@ -63,6 +74,12 @@ class NotificationListener : NotificationListenerService() {
         fun agree(context: Context) {
             choices(context).edit { putBoolean("agreed", true) }
             connected?.refresh()
+        }
+
+        /** Removes these from the phone's notifications, as swiping them away there does. The app keeps its messages. */
+        fun clear(conversations: List<Conversation>) {
+            // The system can drop the connection at any moment; the previews then go away by themselves.
+            runCatching { connected?.dismiss(conversations.map { it.key }.toSet()) }
         }
 
         /** Whether the user has agreed in Tarn and granted the access in Android's settings. */

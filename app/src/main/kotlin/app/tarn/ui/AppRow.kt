@@ -39,7 +39,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -57,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import app.tarn.R
 import app.tarn.core.AppEntry
 import app.tarn.data.AppIcon
+import app.tarn.data.Conversation
 import app.tarn.data.ItemSize
 import app.tarn.data.Palette
 import app.tarn.data.Preview
@@ -127,6 +131,10 @@ fun AppRow(
     onReply: () -> Unit = {},
     /** Set while the app is open, which a dot shows. Swiping the row away from its edge of the screen closes it. */
     onClose: (() -> Unit)? = null,
+    /** Gets the messages in [preview]. While there are any, the same swipe clears them instead of closing the app. */
+    onClear: (List<Conversation>) -> Unit = {},
+    /** What else a screen reader offers for the row. */
+    moreActions: List<CustomAccessibilityAction> = emptyList(),
     padding: PaddingValues = PaddingValues(horizontal = 28.dp),
 ) {
     val colors = MaterialTheme.colorScheme
@@ -134,17 +142,22 @@ fun AppRow(
     val dot = colors.onBackground
     val openText = stringResource(R.string.is_open)
     val closeText = stringResource(R.string.action_close)
-    SwipeToClose(onClose, modifier) { Row(
+    val messages = preview?.conversations.orEmpty()
+    val clearText = clearLabel(messages.size)
+    val close = onClose?.let { Swipe(closeText, it) }
+    val clear = if (messages.isEmpty()) null else Swipe(clearText) { onClear(messages) }
+    SwipeAway(clear ?: close, modifier) { Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(
                 if (onClose == null) Modifier else Modifier
                     .drawBehind { drawCircle(dot, 2.5.dp.toPx(), Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - 14.dp.toPx() else 14.dp.toPx(), center.y)) }
-                    .semantics {
-                        stateDescription = openText
-                        customActions = listOf(CustomAccessibilityAction(closeText) { onClose(); true })
-                    },
+                    .semantics { stateDescription = openText },
             )
+            .semantics {
+                val swipes = listOfNotNull(clear, close).map { CustomAccessibilityAction(it.label) { it.run(); true } }
+                if (swipes.size + moreActions.size > 0) customActions = swipes + moreActions
+            }
             .combinedClickable(onLongClick = onMenu, onClick = onOpen)
             // Inside the click, so a finished drag can stop its release from counting as a tap.
             .then(gestures)
@@ -188,17 +201,25 @@ fun AppRow(
     } }
 }
 
-/** Lets a row be pulled away from the side it starts on. Letting go past a third of its width runs [onClose]. */
 @Composable
-private fun SwipeToClose(onClose: (() -> Unit)?, modifier: Modifier, row: @Composable () -> Unit) {
+fun clearLabel(messages: Int) = pluralStringResource(R.plurals.action_clear, messages, messages)
+
+/** What pulling a row away does, and the text that shows behind it meanwhile. */
+private class Swipe(val label: String, val run: () -> Unit)
+
+/** Lets a row be pulled away from the side it starts on. Letting go past a third of its width runs [swipe]. */
+@Composable
+private fun SwipeAway(swipe: Swipe?, modifier: Modifier, row: @Composable () -> Unit) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val pulled = remember { Animatable(0f) }
-    val close by rememberUpdatedState(onClose)
+    val offered by rememberUpdatedState(swipe)
+    // Settled when the pull starts, so a message that comes or goes meanwhile can't change what letting go does.
+    var pulling by remember { mutableStateOf<Swipe?>(null) }
     val colors = MaterialTheme.colorScheme
     val away = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Box(
-        // A row that can't be closed stays put, but a sideways swipe on it still must not count as a tap.
+        // A row with nothing to clear or close stays put, but a sideways swipe on it still must not count as a tap.
         modifier.then(
             Modifier.pointerInput(away) {
                 var far = false
@@ -206,17 +227,18 @@ private fun SwipeToClose(onClose: (() -> Unit)?, modifier: Modifier, row: @Compo
                 fun back() = scope.launch { pulled.animateTo(0f) }
                 detectHorizontalDragGestures(
                     onDragStart = {
+                        pulling = offered
                         far = false
                         travelled = 0f
                     },
                     onDragEnd = {
-                        if (far) close?.invoke()
+                        if (far) pulling?.run?.invoke()
                         back()
                     },
                     onDragCancel = { back() },
                 ) { change, amount ->
                     change.consume()
-                    if (close == null) return@detectHorizontalDragGestures
+                    if (pulling == null) return@detectHorizontalDragGestures
                     travelled += amount * away
                     val to = travelled.coerceIn(0f, size.width * 0.6f)
                     scope.launch { pulled.snapTo(to) }
@@ -229,7 +251,7 @@ private fun SwipeToClose(onClose: (() -> Unit)?, modifier: Modifier, row: @Compo
     ) {
         if (pulled.value > 0f) {
             Text(
-                stringResource(R.string.action_close),
+                pulling?.label.orEmpty(),
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.onBackground,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 28.dp)

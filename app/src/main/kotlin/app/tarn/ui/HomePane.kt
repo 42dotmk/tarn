@@ -218,7 +218,7 @@ fun HomePane(
         }
         val favourites = @Composable { covered: Bleed ->
             when {
-                state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, covered, onOpen, onMenu, onReply, { host.close(listOf(it)) }, onReorder, onHold = { pickedUp = true })
+                state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, covered, onOpen, onMenu, onReply, { host.close(listOf(it)) }, host::clear, onReorder, onHold = { pickedUp = true })
                 state.loaded -> NoFavourites(state.focus, onChooseFavourites)
             }
         }

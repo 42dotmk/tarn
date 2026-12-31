@@ -18,7 +18,8 @@ every other app is one slide along the letter edge away. The letters show while 
 - **Hold an app** for its shortcuts, or to favourite, rename, hide or uninstall it.
 - **Hold and drag** a favourite to move it.
 - **Message previews** under favourites, if you allow notification access (`previews` build only). Apps that
-  allow it, such as most messengers, can be answered from there.
+  allow it, such as most messengers, can be answered from there. Swipe a row away from its side of the screen to clear its messages
+  from your notifications; the app keeps them.
 - **Focus.** At work or at night, only the apps you choose show. By hand or at set hours, in black and white if you like.
 - **Next event** under the clock, and **contacts in search** to call or message. Both off until you allow them.
 - **Backup** of your favourites, settings and background to a file.

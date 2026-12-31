@@ -234,6 +234,7 @@ class ScreensTest {
         override fun allowPhoneGrey() { asked += "grey" }
         override fun showOpenApps(on: Boolean) = change { it.copy(openApps = on) }
         override fun setUpOpenApps() { asked += "set up" }
+        override fun clear(conversations: List<Conversation>) { chats = chats - conversations.toSet() }
         override fun close(apps: List<AppEntry>) { closed += apps.map { it.label } }
         override fun toggleInColour(app: AppEntry) = change { it.copy(inColour = it.inColour + app.key) }
         override fun toggleFavourite(app: AppEntry) = change { it.copy(favourites = it.favourites - app.key) }
@@ -795,6 +796,69 @@ class ScreensTest {
         compose.onNode(hasSetTextAction()).performTextInput("cam")
         compose.waitForIdle()
         shot("mirror-search")
+    }
+
+    @Test fun `swiping clears the messages first and then closes the app`() {
+        settings = settings.copy(openApps = true)
+        openNow = setOf(OpenApp("p.messages", 0))
+        chats = listOf(ana, marko)
+        show()
+        fun row() = compose.onNodeWithText("Messages")
+        fun pull(share: Float) = row().performTouchInput {
+            down(centerLeft)
+            repeat(10) { moveBy(Offset(1078f * share / 10, 0f)) }
+        }
+        fun letGo() {
+            row().performTouchInput { up() }
+            compose.waitForIdle()
+        }
+        pull(0.15f)
+        letGo()
+        assertEquals(listOf(ana, marko), chats)
+        pull(0.45f)
+        compose.waitForIdle()
+        compose.onNodeWithText("Clear 2 messages").assertIsDisplayed()
+        shot("clear-swipe")
+        // One that arrives during the swipe has not been seen, so it stays.
+        val late = chat("late", "Iva", "Hello")
+        chats = listOf(late, ana, marko)
+        letGo()
+        assertEquals(listOf(late), chats)
+        pull(0.45f)
+        letGo()
+        assertEquals(emptyList<Conversation>(), chats)
+        assertEquals(emptyList<List<String>>(), closed)
+        pull(0.45f)
+        letGo()
+        assertEquals(listOf(listOf("Messages")), closed)
+        assertEquals(emptyList<String>(), opened)
+    }
+
+    @Test fun `messages can be cleared from the menu and the reply sheet`() {
+        chats = listOf(ana, marko)
+        show()
+        compose.onNodeWithContentDescription("Reply in Messages").performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage("build/shots/clear-reply.png")
+        // Only the person on screen is cleared; the sheet then goes on to the next.
+        compose.onNodeWithContentDescription("Clear message").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(marko), chats)
+        compose.onNodeWithText("Call me").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Clear message").performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<Conversation>(), chats)
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+
+        chats = listOf(ana)
+        compose.onNodeWithText("Messages").performTouchInput { longClick() }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/shots/clear-menu.png")
+        compose.onNodeWithText("Clear message").performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<Conversation>(), chats)
+        compose.onNodeWithText("Messages").performTouchInput { longClick() }
+        compose.onNodeWithText("Clear message").assertDoesNotExist()
     }
 
     @Test fun `closing every app asks first`() {
@@ -1529,6 +1593,33 @@ class ConversationTest {
         assertTrue(sendReply(context, reply, "See you"))
         val received = shadowOf(context).broadcastIntents.single { it.action == "app.reply" }
         assertEquals("See you", RemoteInput.getResultsFromIntent(received)?.getCharSequence("answer").toString())
+    }
+
+    @Test fun `clearing takes the group's heading along with its last message`() {
+        val service = Robolectric.buildService(NotificationListener::class.java).create().get()
+        val shade = shadowOf(service)
+        fun post(id: Int, group: String, heading: Boolean = false, pinned: Boolean = false) = shade.addActiveNotification(
+            "p.mail", id,
+            NotificationCompat.Builder(context, "c").setSmallIcon(android.R.drawable.ic_dialog_email)
+                .setContentTitle("Mail $id").setGroup(group).setGroupSummary(heading).setOngoing(pinned).build(),
+        )
+        post(1, "inbox", heading = true)
+        post(2, "inbox")
+        post(3, "inbox")
+        post(4, "other", heading = true)
+        post(5, "other")
+        post(6, "sync", pinned = true)
+        NotificationListener.agree(context)
+        service.onListenerConnected()
+        fun left() = service.activeNotifications.map { it.id }.toSet()
+        fun waiting() = NotificationListener.previews.value.values.flatMap { it.conversations }
+        fun clear(vararg titles: String) = NotificationListener.clear(waiting().filter { it.title in titles })
+        assertEquals(setOf("Mail 2", "Mail 3", "Mail 5"), waiting().map { it.title }.toSet())
+        clear("Mail 2")
+        assertEquals(setOf(1, 3, 4, 5, 6), left())
+        clear("Mail 3")
+        assertEquals(setOf(4, 5, 6), left())
+        service.onListenerDisconnected()
     }
 
     @Test fun `a withdrawn reply action is reported`() {

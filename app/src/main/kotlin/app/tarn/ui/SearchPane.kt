@@ -116,7 +116,7 @@ fun SearchPane(
                             }
                         }
                         items(results, key = { it.key }) { app ->
-                            AppRow(app, state.settings, { onOpen(app) }, { onMenu(app) }, preview = state.previewOf(app), onReply = { onReply(app) }, onClose = { onCloseApp(app) }.takeIf { state.isOpen(app) })
+                            AppRow(app, state.settings, { onOpen(app) }, { onMenu(app) }, preview = state.previewOf(app), onReply = { onReply(app) }, onClose = { onCloseApp(app) }.takeIf { state.isOpen(app) }, onClear = host::clear)
                         }
                         items(people, key = { "person ${it.id}" }) { person -> PersonRow(person, state.settings, host) }
                     }
