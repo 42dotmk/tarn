@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -48,10 +47,13 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.tarn.LauncherState
 import app.tarn.R
 import app.tarn.core.AppEntry
+import app.tarn.core.PastSearch
+import app.tarn.core.SearchPlace
 import app.tarn.core.searchApps
 import app.tarn.core.searchPeople
 
@@ -59,11 +61,9 @@ import app.tarn.core.searchPeople
 @Composable
 fun SearchPane(
     state: LauncherState,
-    onOpen: (AppEntry) -> Unit,
     onMenu: (AppEntry) -> Unit,
     onReply: (AppEntry) -> Unit,
     onCloseApp: (AppEntry) -> Unit,
-    onWeb: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     /** Whether something open on top of the search, such as an app's menu, is why the keyboard went away. */
@@ -76,6 +76,15 @@ fun SearchPane(
     var query by remember { mutableStateOf(initialQuery) }
     val results = remember(query, state.searchable) { searchApps(state.searchable, query) }
     val people = remember(query, state.people) { searchPeople(state.people, query) }
+    val past = remember(state.history, state.apps, state.focus, state.hidden) { pastRows(state) }
+    val onOpen = { app: AppEntry ->
+        host.remember(PastSearch.App(app.key))
+        host.open(app)
+    }
+    val onSearchIn = { place: SearchPlace, text: String ->
+        host.remember(PastSearch.Elsewhere(text, place))
+        host.searchIn(place, text)
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     CloseWithKeyboard(covered, onClose)
@@ -85,12 +94,27 @@ fun SearchPane(
             Mirrored(state.settings) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
                     if (query.isNotBlank() && results.isEmpty() && people.isEmpty()) {
-                        Column(Modifier.padding(start = 28.dp, end = 28.dp, bottom = 12.dp)) {
-                            Text(stringResource(R.string.search_none, query.trim()), style = type.titleMedium, color = colors.onBackground)
-                            TextButton({ onWeb(query.trim()) }) { Text(stringResource(R.string.search_web), style = type.labelLarge) }
+                        Column {
+                            Text(
+                                stringResource(if (state.people.isEmpty()) R.string.search_none else R.string.search_none_all, query.trim()),
+                                style = type.titleMedium,
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 28.dp, end = 28.dp, bottom = 8.dp),
+                            )
+                            PlaceRow(stringResource(R.string.search_play), SearchPlace.PLAY_STORE, state.settings, { onSearchIn(SearchPlace.PLAY_STORE, query.trim()) })
+                            PlaceRow(stringResource(R.string.search_web), SearchPlace.WEB, state.settings, { onSearchIn(SearchPlace.WEB, query.trim()) })
                         }
                     }
                     LazyColumn(reverseLayout = true, modifier = Modifier.fillMaxWidth()) {
+                        if (query.isBlank()) items(past, key = { it.search.id }) { row ->
+                            val onForget = { host.forget(row.search) }
+                            when (val search = row.search) {
+                                is PastSearch.App -> row.app?.let { app ->
+                                    HistoryRow(app.label, state.settings, { onOpen(app) }, onForget) { AppIconImage(app, state.settings, it) }
+                                }
+                                is PastSearch.Elsewhere -> PlaceRow(search.query, search.place, state.settings, { onSearchIn(search.place, search.query) }, onForget)
+                            }
+                        }
                         items(results, key = { it.key }) { app ->
                             AppRow(app, state.settings, { onOpen(app) }, { onMenu(app) }, preview = state.previewOf(app), onReply = { onReply(app) }, onClose = { onCloseApp(app) }.takeIf { state.isOpen(app) })
                         }
@@ -139,6 +163,68 @@ private fun CloseWithKeyboard(covered: Boolean, onClose: () -> Unit) {
     LaunchedEffect(open) {
         if (wasOpen && !open && focused && !covered) onClose()
         wasOpen = open
+    }
+}
+
+private class PastRow(val search: PastSearch, val app: AppEntry?)
+
+/** Leaves out apps that are gone, hidden, or not part of the focus that is on. */
+private fun pastRows(state: LauncherState): List<PastRow> {
+    val apps = state.searchable.filter { it.key !in state.settings.hidden }.associateBy { it.key }
+    return state.history.mapNotNull { search ->
+        when (search) {
+            is PastSearch.App -> apps[search.key]?.let { PastRow(search, it) }
+            is PastSearch.Elsewhere -> PastRow(search, null)
+        }
+    }
+}
+
+/** Looks for something outside the phone. With [onForget] it is an earlier search. */
+@Composable
+private fun PlaceRow(text: String, place: SearchPlace, settings: Settings, onClick: () -> Unit, onForget: (() -> Unit)? = null) {
+    val name = stringResource(if (place == SearchPlace.WEB) R.string.search_web else R.string.search_play)
+    HistoryRow(text, settings, onClick, onForget, always = true) { size ->
+        Box(Modifier.size(size).background(MaterialTheme.colorScheme.surfaceContainer, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(if (place == SearchPlace.WEB) R.drawable.ic_web else R.drawable.ic_store),
+                name.takeIf { onForget != null },
+                Modifier.size(size * 0.6f),
+                tint = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryRow(
+    text: String,
+    settings: Settings,
+    onClick: () -> Unit,
+    /** Shows an x that takes the row out of the history. */
+    onForget: (() -> Unit)?,
+    /** Whether the icon says something the text doesn't, so it stays when app icons are off. */
+    always: Boolean = false,
+    icon: @Composable (Dp) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val metrics = settings.itemSize.metrics
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = metrics.height).padding(start = 28.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(metrics.gap),
+    ) {
+        if (settings.showIcons || always) icon(metrics.icon)
+        Text(
+            text,
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = metrics.text, lineHeight = metrics.line),
+            color = colors.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (onForget != null) IconButton(onForget) {
+            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.history_forget, text), Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+        }
     }
 }
 

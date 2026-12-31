@@ -30,7 +30,9 @@ import app.tarn.Screen
 import app.tarn.core.AppEntry
 import app.tarn.core.CalendarEvent
 import app.tarn.core.FocusId
+import app.tarn.core.PastSearch
 import app.tarn.core.Person
+import app.tarn.core.SearchPlace
 import app.tarn.core.railIndexAt
 import app.tarn.data.AssistantShortcut
 import app.tarn.data.Backdrop
@@ -48,7 +50,11 @@ interface LauncherHost : AppActions {
     fun open(app: AppEntry)
     fun openClock()
     fun openCalendar()
-    fun searchWeb(query: String)
+    /** Looks for something in the user's own browser or in the Play Store. */
+    fun searchIn(place: SearchPlace, query: String)
+    fun remember(search: PastSearch)
+    fun forget(search: PastSearch)
+    fun clearHistory()
     fun makeDefaultHome()
     fun openPreviewAccess()
     /** The user has read what Tarn does with notifications and wants it. */
@@ -228,7 +234,7 @@ fun LauncherRoot(
                         )
                     }
                 }
-                Screen.SEARCH -> SearchPane(state, host::open, openMenu, openReply, { host.close(listOf(it)) }, host::searchWeb, { onScreen(Screen.HOME) }, covered = menuFor != null || replyFor != null, host = host)
+                Screen.SEARCH -> SearchPane(state, openMenu, openReply, { host.close(listOf(it)) }, { onScreen(Screen.HOME) }, covered = menuFor != null || replyFor != null, host = host)
                 Screen.SETTINGS -> SettingsPane(
                     state, backdrop, isDefaultHome, previewsAllowed, host::change, host::makeDefaultHome, host::openPreviewAccess, host::choosePicture,
                     onAgreeToPreviews = host::agreeToPreviews,

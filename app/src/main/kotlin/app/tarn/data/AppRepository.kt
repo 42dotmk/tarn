@@ -1,6 +1,7 @@
 package app.tarn.data
 
 import android.app.ActivityOptions
+import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -19,6 +20,7 @@ import android.telecom.TelecomManager
 import android.util.Log
 import app.tarn.core.AppEntry
 import app.tarn.core.DefaultApps
+import app.tarn.core.SearchPlace
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,14 +87,34 @@ class AppRepository(private val context: Context) {
     }
 
     /** Without a default, Android names its own chooser here, which is never in the app list. */
-    fun defaults(): DefaultApps {
-        fun handler(intent: Intent) =
-            context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
-        return DefaultApps(
-            phone = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage,
-            browser = handler(Intent(Intent.ACTION_VIEW, Uri.parse("http://")).addCategory(Intent.CATEGORY_BROWSABLE)),
-            mail = handler(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))),
-        )
+    fun defaults() = DefaultApps(
+        phone = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage,
+        browser = browser(),
+        mail = handler(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))),
+    )
+
+    private fun browser() = handler(Intent(Intent.ACTION_VIEW, Uri.parse("http://")).addCategory(Intent.CATEGORY_BROWSABLE))
+
+    private fun handler(intent: Intent) =
+        context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+
+    /**
+     * Ways to look for [query] in [place], best first. On the web that is the default browser, which uses the
+     * search engine chosen in it, then whatever app the phone searches the web with, then a plain page.
+     */
+    fun searches(query: String, place: SearchPlace): List<Intent> {
+        val text = Uri.encode(query)
+        fun page(address: String) = Intent(Intent.ACTION_VIEW, Uri.parse(address))
+        return when (place) {
+            SearchPlace.WEB -> {
+                val search = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query)
+                listOfNotNull(browser()?.let { Intent(search).setPackage(it) }, search, page("https://www.google.com/search?q=$text"))
+            }
+            SearchPlace.PLAY_STORE -> listOf(
+                page("market://search?q=$text&c=apps").setPackage("com.android.vending"),
+                page("https://play.google.com/store/search?q=$text&c=apps"),
+            )
+        }
     }
 
     fun userOf(app: AppEntry): UserHandle? = users.getUserForSerialNumber(app.userSerial)

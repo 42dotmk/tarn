@@ -101,7 +101,11 @@ import app.tarn.core.Focus
 import app.tarn.core.FocusId
 import app.tarn.core.FocusPause
 import app.tarn.core.Framing
+import app.tarn.core.PastSearch
 import app.tarn.core.Person
+import app.tarn.core.SearchPlace
+import app.tarn.core.forgetting
+import app.tarn.core.remembering
 import app.tarn.data.Agenda
 import app.tarn.data.AppIcon
 import app.tarn.data.AppRepository
@@ -122,6 +126,7 @@ import app.tarn.data.NotificationListener
 import app.tarn.data.Palette
 import app.tarn.data.Preview
 import app.tarn.data.Helper
+import app.tarn.data.HistoryStore
 import app.tarn.data.ITasks
 import app.tarn.data.OpenApp
 import app.tarn.data.OpenApps
@@ -194,12 +199,16 @@ class ScreensTest {
     private var now by mutableStateOf(LocalDateTime.of(2026, 12, 28, 10, 0))
     private var helper by mutableStateOf(Helper.READY)
 
+    private var history by mutableStateOf(emptyList<PastSearch>())
     private var offered: List<AssistantShortcut>? = null
     private val host = object : LauncherHost {
         override fun open(app: AppEntry) { opened += app.label }
         override fun openClock() {}
         override fun openCalendar() {}
-        override fun searchWeb(query: String) {}
+        override fun searchIn(place: SearchPlace, query: String) { asked += "$place $query" }
+        override fun remember(search: PastSearch) { history = history.remembering(search) }
+        override fun forget(search: PastSearch) { history = history.forgetting(search) }
+        override fun clearHistory() { history = emptyList() }
         override fun makeDefaultHome() {}
         override fun openPreviewAccess() { asked += "access" }
         override fun agreeToPreviews() { asked += "agreed" }
@@ -322,7 +331,7 @@ class ScreensTest {
         wallpaper?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         CompositionLocalProvider(LocalIcons provides icons, LocalWidgets provides widgets, LocalWallpaperGlass provides glass) {
             LauncherRoot(
-                launcherState(apps, settings, previews, Locale.ENGLISH, openNow, helper, settings.focusAt(now)).copy(nextEvent = event, people = people), screen,
+                launcherState(apps, settings, previews, Locale.ENGLISH, openNow, helper, settings.focusAt(now)).copy(nextEvent = event, people = people, history = history), screen,
                 ClockFace("17:42", "Monday 28 December", "07:15"), backdrop, false, false, 0, host, greyAllowed, calendar, contacts,
             ) { screen = it }
         }
@@ -913,6 +922,51 @@ class ScreensTest {
         shot("search")
         compose.onNode(hasSetTextAction()).performImeAction()
         assertEquals(listOf("Calculator"), opened)
+    }
+
+    @Test fun `without a match the search goes on elsewhere`() {
+        screen = Screen.SEARCH
+        show()
+        compose.onNodeWithText("Search the web").assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextInput("pizza oven ")
+        shot("search-none")
+        compose.onNodeWithText("Search the web").performClick()
+        compose.onNodeWithText("Search the Play Store").performClick()
+        assertEquals(listOf("WEB pizza oven", "PLAY_STORE pizza oven"), asked)
+        assertEquals(2, history.size)
+        // Pressing the keyboard's button must not send anything out by itself.
+        compose.onNode(hasSetTextAction()).performImeAction()
+        assertEquals(2, asked.size)
+    }
+
+    @Test fun `earlier searches show again and can be removed`() {
+        history = listOf(
+            PastSearch.App(key("Camera")), PastSearch.Elsewhere("pizza oven", SearchPlace.WEB), PastSearch.App("gone/Main/0"),
+            PastSearch.Elsewhere("chess", SearchPlace.PLAY_STORE), PastSearch.App(key("Maps")), PastSearch.App(key("Bank")),
+        )
+        settings = settings.copy(hidden = setOf(key("Bank")))
+        screen = Screen.SEARCH
+        show()
+        shot("search-history")
+        compose.onNodeWithText("Bank").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Remove pizza oven from the search history").performClick()
+        compose.onNodeWithText("pizza oven").assertDoesNotExist()
+        compose.onNodeWithText("chess").performClick()
+        compose.onNodeWithText("Maps").performClick()
+        assertEquals(listOf("PLAY_STORE chess"), asked)
+        assertEquals(listOf("Maps"), opened)
+        assertEquals(PastSearch.App(key("Maps")), history.first())
+        compose.onNode(hasSetTextAction()).performTextInput("ca")
+        compose.onNodeWithText("chess").assertDoesNotExist()
+        screen = Screen.SETTINGS
+        compose.waitForIdle()
+        compose.onNodeWithText("Clear search history").performScrollTo()
+        shot("settings-history")
+        compose.onNodeWithText("Clear search history").performClick()
+        assertTrue(history.isNotEmpty())
+        compose.onNodeWithText("Clear").performClick()
+        assertEquals(emptyList<PastSearch>(), history)
+        compose.onNodeWithText("There is nothing in it.").assertExists()
     }
 
     private lateinit var root: View
@@ -1733,6 +1787,41 @@ class AssistantShortcutsTest {
         assertEquals(null, apps.assistantShortcuts())
         launcher.setHasShortcutHostPermission(true)
         assertEquals(listOf("p.claude/voice", "com.google.android.apps.bard/live"), apps.assistantShortcuts()?.map { "${it.packageName}/${it.id}" })
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26, 36], application = Application::class)
+class SearchElsewhereTest {
+    private val context get() = RuntimeEnvironment.getApplication()
+
+    @Test fun `the web search asks the default browser first`() {
+        val apps = AppRepository(context)
+        assertEquals(listOf(null, null), apps.searches("a", SearchPlace.WEB).map { it.`package` })
+        val browser = ComponentName("org.browser", "org.browser.Main")
+        shadowOf(context.packageManager).addActivityIfNotPresent(browser)
+        shadowOf(context.packageManager).addIntentFilterForActivity(browser, IntentFilter(Intent.ACTION_VIEW).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            addDataScheme("http")
+        })
+        val first = apps.searches("fish & chips", SearchPlace.WEB).first()
+        assertEquals("org.browser", first.`package`)
+        assertEquals("fish & chips", first.getStringExtra("query"))
+        assertEquals("market://search?q=fish%20%26%20chips&c=apps", apps.searches("fish & chips", SearchPlace.PLAY_STORE).first().dataString)
+    }
+
+    @Test fun `the history outlives the app but not clearing`() {
+        val web = PastSearch.Elsewhere("fish & chips", SearchPlace.WEB)
+        val app = PastSearch.App("a/Main/0")
+        HistoryStore(context).apply { remember(web); remember(app) }
+        assertEquals(listOf(app, web), HistoryStore(context).searches.value)
+        HistoryStore(context).forget(app)
+        assertEquals(listOf(web), HistoryStore(context).searches.value)
+        HistoryStore(context).clear()
+        assertEquals(emptyList<PastSearch>(), HistoryStore(context).searches.value)
+        File(context.noBackupFilesDir, "searches.json").writeText("broken")
+        assertEquals(emptyList<PastSearch>(), HistoryStore(context).searches.value)
     }
 }
 
