@@ -214,7 +214,7 @@
     <string name="cannot_open_picture">That picture could not be opened</string>
     <string name="settings_reach">Reach</string>
     <string name="rail_side">Letter edge</string>
-    <string name="rail_side_body">Your apps and the clock take the other side.</string>
+    <string name="rail_side_body">Your apps take the other side. The clock joins them there, or sits by the letters when the phone is sideways.</string>
     <string name="side_left">Left</string>
     <string name="side_right">Right</string>
     <string name="settings_hidden">Hidden apps</string>

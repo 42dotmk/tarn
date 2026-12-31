@@ -7,7 +7,7 @@ every other app is one slide along the letter edge away. The letters show while 
 - **Monochrome by default.** Black, white and greys, icons included. A colour theme, Lake, is in Settings.
 - **Widgets** from other apps, under the clock. Hold one to resize, move or remove it. In the monochrome theme
   they are drawn in greys.
-- **Sideways,** the clock and widgets sit beside your favourites instead of above them.
+- **Sideways,** the clock and widgets sit beside your favourites, on the letters' side, instead of above them.
 - **Background.** Plain, the phone's wallpaper, or a picture of your own, in colour or black and white,
   behind frosted glass that clears towards the letter edge.
 - **Search** opens from its icon, or by pulling up hard at the end of the list. It works on part of a name, initials (`gm` finds Google Maps) and original names of renamed apps.

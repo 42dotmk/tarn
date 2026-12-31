@@ -223,33 +223,7 @@ fun HomePane(
             }
         }
         val underIcons = Bleed(bleed.top, bleed.bottom + IconBarHeight)
-        // Lists run behind the icons and system bars to the edges of the screen.
-        if (wide) {
-            Row(besideLetters.fillMaxSize().fadingUnderStatusBar(bleed)) {
-                ScrollingColumn(rememberScrollState(), pullSearch, underIcons, Arrangement.Top, Modifier.weight(1f)) { header() }
-                // Nothing covers this side, so the favourites rest in the middle of its full height.
-                val ends = Bleed(bleed.top + WideMargin, bleed.bottom + WideMargin)
-                ScrollingColumn(scroll, pullSearch, ends, Arrangement.Center, Modifier.weight(1f).onGloballyPositioned { viewport = it }) { favourites(ends) }
-            }
-        } else {
-            // The clock and favourites scroll as one. When they fit, the favourites rest above the icons, by the thumb.
-            ScrollingColumn(
-                scroll, pullSearch, underIcons, Arrangement.SpaceBetween,
-                besideLetters.fillMaxSize().fadingUnderStatusBar(bleed).onGloballyPositioned { viewport = it },
-            ) {
-                header()
-                favourites(underIcons)
-            }
-        }
-
-        // Across from the app names, as far from the edge as they are. The letters need this place while they show.
-        // In two columns they sit under the clock instead, out of the way of both.
-        AnimatedVisibility(
-            wide || !lettersShown,
-            Modifier.align(if (wide) Alignment.BottomStart else Alignment.BottomEnd).padding(bottom = bleed.bottom),
-            enter = fadeIn(),
-            exit = fadeOut(tween(90)),
-        ) {
+        val buttons = @Composable {
             Row(
                 // Each icon sits 12 dp inside its button.
                 Modifier.height(IconBarHeight).padding(horizontal = ListMargin - 12.dp).keepsTouches(),
@@ -276,6 +250,43 @@ fun HomePane(
                     }
                 }
             }
+        }
+        // Lists run behind the icons and system bars to the edges of the screen.
+        if (wide) {
+            Row(besideLetters.fillMaxSize().fadingUnderStatusBar(bleed)) {
+                // Nothing covers this side, so the favourites rest in the middle of its full height.
+                val ends = Bleed(bleed.top + WideMargin, bleed.bottom + WideMargin)
+                ScrollingColumn(scroll, pullSearch, ends, Arrangement.Center, Modifier.weight(1f).onGloballyPositioned { viewport = it }) { favourites(ends) }
+                // The clock and buttons share the letters' side and lean towards it, as the favourites do towards theirs.
+                // The letters show beside them, so the buttons can stay.
+                val upright = LocalLayoutDirection.current
+                val towardsLetters = if (settings.railOnLeft) LayoutDirection.Ltr else LayoutDirection.Rtl
+                CompositionLocalProvider(LocalLayoutDirection provides towardsLetters) {
+                    Box(Modifier.weight(1f)) {
+                        ScrollingColumn(rememberScrollState(), pullSearch, underIcons, Arrangement.Top, Modifier.fillMaxSize()) { header() }
+                        Box(Modifier.align(Alignment.BottomStart).padding(bottom = bleed.bottom)) {
+                            // In the same order as upright.
+                            CompositionLocalProvider(LocalLayoutDirection provides upright) { buttons() }
+                        }
+                    }
+                }
+            }
+        } else {
+            // The clock and favourites scroll as one. When they fit, the favourites rest above the icons, by the thumb.
+            ScrollingColumn(
+                scroll, pullSearch, underIcons, Arrangement.SpaceBetween,
+                besideLetters.fillMaxSize().fadingUnderStatusBar(bleed).onGloballyPositioned { viewport = it },
+            ) {
+                header()
+                favourites(underIcons)
+            }
+            // Across from the app names, as far from the edge as they are. The letters need this place while they show.
+            AnimatedVisibility(
+                !lettersShown,
+                Modifier.align(Alignment.BottomEnd).padding(bottom = bleed.bottom),
+                enter = fadeIn(),
+                exit = fadeOut(tween(90)),
+            ) { buttons() }
         }
     }
 }

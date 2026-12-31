@@ -365,12 +365,20 @@ class ScreensTest {
         }
         turn(DpSize(891.dp, 411.dp))
         shot("sideways")
-        assertTrue(described("17:42").right < middle())
-        assertTrue(described("Android settings").right < middle())
+        // The clock and buttons take the letters' side.
+        assertTrue(described("17:42").left > middle() * 0.9f)
+        assertTrue(described("Search apps").left > middle() * 0.9f)
         listOf("Phone", "Messages", "Camera", "Browser", "Music").forEach {
             compose.onNodeWithText(it).assertIsDisplayed()
-            assertTrue(place(it).left > middle() * 0.9f)
+            assertTrue(place(it).right < middle())
         }
+        settings = settings.copy(railOnLeft = true)
+        compose.waitForIdle()
+        shot("sideways-left")
+        assertTrue(described("17:42").right < middle() * 1.1f)
+        assertTrue(described("Android settings").right < middle() * 1.1f)
+        assertTrue(place("Phone").left > middle())
+        settings = settings.copy(railOnLeft = false)
 
         turn(DpSize(411.dp, 891.dp))
         assertTrue(place("Phone").top > described("17:42").bottom)
@@ -381,8 +389,7 @@ class ScreensTest {
         settings = settings.copy(favourites = apps.take(14).map { it.key })
         showWithBars()
         val clock = compose.onNodeWithContentDescription("17:42")
-        // Most of an app's name can be tapped: the letters only take a strip as wide as upright.
-        compose.onAllNodes(isRoot()).onLast().performTouchInput { click(Offset(width * 0.8f, height * 0.5f)) }
+        compose.onAllNodes(isRoot()).onLast().performTouchInput { click(Offset(width * 0.4f, height * 0.5f)) }
         compose.waitForIdle()
         assertEquals(1, opened.size)
         compose.onNodeWithText("Bank").performTouchInput {
@@ -395,7 +402,7 @@ class ScreensTest {
         assertEquals(listOf("Authenticator", "Books", "Browser", "Bank"), favouriteNames().take(4))
         // The clock stays while the list scrolls to its end, and pulling on opens the search.
         fun pull() {
-            compose.onAllNodes(isRoot()).onLast().performTouchInput { swipe(Offset(width * 0.6f, height * 0.9f), Offset(width * 0.6f, height * 0.05f), 300) }
+            compose.onAllNodes(isRoot()).onLast().performTouchInput { swipe(Offset(width * 0.3f, height * 0.9f), Offset(width * 0.3f, height * 0.05f), 300) }
             compose.waitForIdle()
         }
         pull()
@@ -422,8 +429,10 @@ class ScreensTest {
         settle()
         assertEquals(Screen.HOME, screen)
         shot("sideways-letters")
-        // The buttons are out of their way, so they stay.
-        compose.onNodeWithContentDescription("Search apps").assertIsDisplayed()
+        // They show beside the buttons, which stay.
+        val buttons = compose.onNodeWithContentDescription("Android settings").fetchSemanticsNode().boundsInRoot
+        val rail = compose.onNodeWithContentDescription("All apps by letter").fetchSemanticsNode().boundsInRoot
+        assertTrue(buttons.right <= rail.left)
         // The first letter is close to the top.
         all.performTouchInput { down(Offset(width * 0.97f, height * 0.07f)) }
         settle()
@@ -436,8 +445,7 @@ class ScreensTest {
         settings = settings.copy(railOnLeft = true, favourites = emptyList())
         compose.waitForIdle()
         shot("sideways-left-empty")
-        val clock = compose.onNodeWithContentDescription("17:42").fetchSemanticsNode().boundsInRoot
-        assertTrue(clock.left > all.fetchSemanticsNode().size.width / 2)
+        compose.onNodeWithText("Choose favourites").assertIsDisplayed()
     }
 
     @Test fun home() {
