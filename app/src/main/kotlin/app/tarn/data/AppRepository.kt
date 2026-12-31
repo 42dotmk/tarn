@@ -142,7 +142,7 @@ class AppRepository(private val context: Context) {
         val packages = context.packageManager
         val screens = packages.queryIntentActivities(Intent(Intent.ACTION_ASSIST), 0).map { it.activityInfo.packageName }
         val services = packages.queryIntentServices(Intent(VoiceInteractionService.SERVICE_INTERFACE), 0).map { it.serviceInfo.packageName }
-        (listOfNotNull(chosenAssistant()) + (screens + services).sorted()).distinct().flatMap { name ->
+        (listOfNotNull(chosenAssistant()) + (screens + services).sorted() + GEMINI).distinct().flatMap { name ->
             val app = runCatching { packages.getApplicationInfo(name, 0).loadLabel(packages).toString() }.getOrDefault(name)
             val query = LauncherApps.ShortcutQuery().setPackage(name).setQueryFlags(
                 LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
@@ -170,5 +170,8 @@ class AppRepository(private val context: Context) {
 
     private companion object {
         const val TAG = "Tarn"
+
+        /** Gemini answers as assistant through the Google app, so its own app may not say that it can be one. */
+        const val GEMINI = "com.google.android.apps.bard"
     }
 }

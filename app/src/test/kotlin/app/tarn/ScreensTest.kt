@@ -1727,11 +1727,12 @@ class AssistantShortcutsTest {
         )
         shortcut("p.claude", "voice", "Voice mode")
         shortcut("p.other", "voice", "Not an assistant")
+        shortcut("com.google.android.apps.bard", "live", "Live")
         val apps = AppRepository(context)
         launcher.setHasShortcutHostPermission(false)
         assertEquals(null, apps.assistantShortcuts())
         launcher.setHasShortcutHostPermission(true)
-        assertEquals(listOf(AssistantShortcut("p.claude", "voice", "p.claude", "Voice mode")), apps.assistantShortcuts())
+        assertEquals(listOf("p.claude/voice", "com.google.android.apps.bard/live"), apps.assistantShortcuts()?.map { "${it.packageName}/${it.id}" })
     }
 }
 
