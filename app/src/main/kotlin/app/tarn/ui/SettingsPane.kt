@@ -400,6 +400,12 @@ fun SettingsPane(
             }
         }
         SwitchRow(stringResource(R.string.assistant), stringResource(R.string.assistant_body), s.assistant) { on -> onChange { it.copy(assistant = on) } }
+        var picking by remember { mutableStateOf(false) }
+        if (s.assistant) LinkRow(
+            stringResource(R.string.assistant_opens),
+            s.assistantShortcut?.let { stringResource(R.string.assistant_shortcut, it.app, it.label) } ?: stringResource(R.string.assistant_itself),
+        ) { picking = true }
+        if (picking) AssistantDialog(s.assistantShortcut, remember { host.assistantShortcuts() }, { choice -> onChange { it.copy(assistantShortcut = choice) } }) { picking = false }
         // Without the permission these show as off, even if a restored backup had them on.
         if (calendar != Access.NOT_IN_BUILD) {
             SwitchRow(stringResource(R.string.next_event), stringResource(R.string.next_event_body), s.nextEvent && calendar == Access.GRANTED, host::showNextEvent)

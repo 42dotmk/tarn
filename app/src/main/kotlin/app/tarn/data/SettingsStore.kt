@@ -33,6 +33,9 @@ data class WidgetSlot(val id: Int, val height: Int) {
     }
 }
 
+/** A shortcut of an assistant app, such as the one into its voice mode. The names are kept to show in Settings. */
+data class AssistantShortcut(val packageName: String, val id: String, val app: String, val label: String)
+
 data class Settings(
     val palette: Palette = Palette.MONO,
     val brightness: Brightness = Brightness.SYSTEM,
@@ -71,6 +74,8 @@ data class Settings(
     val doubleTap: Boolean = false,
     /** Shows the button for the phone's assistant. */
     val assistant: Boolean = true,
+    /** What that button opens. Null for the assistant itself, as chosen in Android's settings. */
+    val assistantShortcut: AssistantShortcut? = null,
     val focuses: List<Focus> = Focus.DEFAULTS,
     /** The focus switched on by hand. */
     val focusOn: FocusId? = null,
@@ -187,6 +192,9 @@ class SettingsStore(context: Context) {
             .put("people", s.people)
             .put("doubleTap", s.doubleTap)
             .put("assistant", s.assistant)
+            .putOpt("assistantShortcut", s.assistantShortcut?.let {
+                JSONObject().put("package", it.packageName).put("id", it.id).put("app", it.app).put("label", it.label)
+            })
             .put("focuses", JSONArray(s.focuses.map(::encode)))
             .putOpt("focusOn", s.focusOn?.name)
             .putOpt("focusPaused", s.focusPause?.id?.name)
@@ -260,6 +268,9 @@ class SettingsStore(context: Context) {
                 people = json.optBoolean("people"),
                 doubleTap = json.optBoolean("doubleTap"),
                 assistant = json.optBoolean("assistant", base.assistant),
+                assistantShortcut = json.optJSONObject("assistantShortcut")?.let {
+                    AssistantShortcut(it.optString("package"), it.optString("id"), it.optString("app"), it.optString("label"))
+                }?.takeIf { it.packageName.isNotEmpty() && it.id.isNotEmpty() },
                 focuses = focusesIn(json.optJSONArray("focuses")),
                 focusOn = focusIn(json.optString("focusOn")),
                 focusPause = focusIn(json.optString("focusPaused"))?.let { id ->

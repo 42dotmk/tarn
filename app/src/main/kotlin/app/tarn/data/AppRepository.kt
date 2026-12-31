@@ -13,6 +13,8 @@ import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
+import android.provider.Settings
+import android.service.voice.VoiceInteractionService
 import android.telecom.TelecomManager
 import android.util.Log
 import app.tarn.core.AppEntry
@@ -130,6 +132,36 @@ class AppRepository(private val context: Context) {
 
     fun openShortcut(shortcut: ShortcutInfo): Boolean = attempt { launcherApps.startShortcut(shortcut, null, null) }
 
+    /** The app chosen as assistant in Android's settings. Android has no public name for that setting. */
+    fun chosenAssistant(): String? = runCatching { Settings.Secure.getString(context.contentResolver, "assistant") }.getOrNull()
+        ?.let(ComponentName::unflattenFromString)?.packageName
+
+    /** The shortcuts of every app that can be the assistant, the chosen one first. Null unless Tarn is the default home app. */
+    fun assistantShortcuts(): List<AssistantShortcut>? = runCatching {
+        if (!launcherApps.hasShortcutHostPermission()) return null
+        val packages = context.packageManager
+        val screens = packages.queryIntentActivities(Intent(Intent.ACTION_ASSIST), 0).map { it.activityInfo.packageName }
+        val services = packages.queryIntentServices(Intent(VoiceInteractionService.SERVICE_INTERFACE), 0).map { it.serviceInfo.packageName }
+        (listOfNotNull(chosenAssistant()) + (screens + services).sorted() + GEMINI).distinct().flatMap { name ->
+            val app = runCatching { packages.getApplicationInfo(name, 0).loadLabel(packages).toString() }.getOrDefault(name)
+            val query = LauncherApps.ShortcutQuery().setPackage(name).setQueryFlags(
+                LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+            )
+            launcherApps.getShortcuts(query, Process.myUserHandle()).orEmpty().filter { it.isEnabled }.map {
+                AssistantShortcut(name, it.id, app, (it.shortLabel ?: it.longLabel ?: it.id).toString())
+            }
+        }
+    }.getOrElse {
+        Log.w(TAG, "Could not read the assistants' shortcuts", it)
+        emptyList()
+    }
+
+    /** False if the app or its shortcut is gone, or Tarn is no longer the default home app. */
+    fun openAssistantShortcut(shortcut: AssistantShortcut): Boolean = attempt {
+        launcherApps.startShortcut(shortcut.packageName, shortcut.id, null, null, Process.myUserHandle())
+    }
+
     private fun requireUser(app: AppEntry) = checkNotNull(userOf(app)) { "Profile is gone" }
 
     private fun attempt(action: () -> Unit): Boolean = runCatching(action)
@@ -138,5 +170,8 @@ class AppRepository(private val context: Context) {
 
     private companion object {
         const val TAG = "Tarn"
+
+        /** Gemini answers as assistant through the Google app, so its own app may not say that it can be one. */
+        const val GEMINI = "com.google.android.apps.bard"
     }
 }

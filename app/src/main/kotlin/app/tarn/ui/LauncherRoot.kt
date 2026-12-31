@@ -32,6 +32,7 @@ import app.tarn.core.CalendarEvent
 import app.tarn.core.FocusId
 import app.tarn.core.Person
 import app.tarn.core.railIndexAt
+import app.tarn.data.AssistantShortcut
 import app.tarn.data.Backdrop
 import app.tarn.data.Background
 import app.tarn.data.Conversation
@@ -56,8 +57,10 @@ interface LauncherHost : AppActions {
     /** Starts an email in the user's own mail app. */
     fun sendFeedback()
     fun openAndroidSettings()
-    /** Shows the assistant chosen in Android's settings, whichever app that is. */
+    /** Shows the assistant chosen in Android's settings, whichever app that is, or the shortcut picked instead. */
     fun openAssistant()
+    /** What else that button could open. Null while Android keeps it from Tarn. */
+    fun assistantShortcuts(): List<AssistantShortcut>?
     fun turnPhoneGrey(on: Boolean)
     /** Grants the permission for that through Shizuku. */
     fun allowPhoneGrey()

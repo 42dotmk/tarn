@@ -19,6 +19,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -104,6 +105,7 @@ import app.tarn.core.Person
 import app.tarn.data.Agenda
 import app.tarn.data.AppIcon
 import app.tarn.data.AppRepository
+import app.tarn.data.AssistantShortcut
 import app.tarn.data.Backup
 import app.tarn.data.People
 import app.tarn.data.Backdrop
@@ -192,6 +194,7 @@ class ScreensTest {
     private var now by mutableStateOf(LocalDateTime.of(2026, 12, 28, 10, 0))
     private var helper by mutableStateOf(Helper.READY)
 
+    private var offered: List<AssistantShortcut>? = null
     private val host = object : LauncherHost {
         override fun open(app: AppEntry) { opened += app.label }
         override fun openClock() {}
@@ -208,6 +211,7 @@ class ScreensTest {
         override fun removeWidget(id: Int) = change { s -> s.copy(widgets = s.widgets.filter { it.id != id }) }
         override fun openAndroidSettings() {}
         override fun openAssistant() { asked += "assistant" }
+        override fun assistantShortcuts() = offered
         override fun choosePicture() { pickerOpened++ }
         override fun change(change: (Settings) -> Settings) { settings = change(settings) }
         override fun moveFavourite(app: AppEntry, step: Int) {}
@@ -1254,6 +1258,28 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Search apps").assertIsDisplayed()
     }
 
+    @Test fun `the microphone can open an assistant's shortcut instead`() {
+        screen = Screen.SETTINGS
+        show()
+        fun openList() {
+            compose.onNodeWithText("The microphone opens").performScrollTo().performClick()
+            compose.waitForIdle()
+        }
+        openList()
+        compose.onNodeWithText("only once TarnView is your home app", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        val voice = AssistantShortcut("p.claude", "voice", "Claude", "Voice mode")
+        offered = listOf(AssistantShortcut("p.claude", "chat", "Claude", "New chat"), voice)
+        openList()
+        captureScreenRoboImage("build/shots/assistant-list.png")
+        compose.onNodeWithText("Claude: Voice mode").performClick()
+        assertEquals(voice, settings.assistantShortcut)
+        compose.onNodeWithText("Claude: Voice mode").assertIsDisplayed()
+        openList()
+        compose.onNodeWithText("The phone's assistant").performClick()
+        assertEquals(null, settings.assistantShortcut)
+    }
+
     @Test fun `restoring a backup asks first`() {
         screen = Screen.SETTINGS
         show()
@@ -1310,6 +1336,10 @@ class LauncherActivityTest {
         val opened = started.nextStartedActivity
         assertEquals(Intent.ACTION_ASSIST, opened.action)
         assertEquals("p.assistant", opened.`package`)
+        // A picked shortcut that is gone falls back to the assistant.
+        compose.activity.change { it.copy(assistantShortcut = AssistantShortcut("p.gone", "voice", "Gone", "Voice")) }
+        button.performClick()
+        assertEquals("p.assistant", started.nextStartedActivity.`package`)
     }
 }
 
@@ -1450,14 +1480,14 @@ class SettingsStoreTest {
             update { it.copy(widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false) }
             update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, phoneBlur = false) }
             update { it.copy(greyPhone = true, inColour = setOf("d"), openApps = true) }
-            update { it.copy(nextEvent = true, people = true, doubleTap = true, assistant = false, focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))) }
+            update { it.copy(nextEvent = true, people = true, doubleTap = true, assistant = false, assistantShortcut = AssistantShortcut("p", "v", "P", "Voice"), focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))) }
             update { s -> s.withFocus(FocusId.WORK) { it.copy(apps = listOf("w"), scheduled = true, days = setOf(2, 4), from = 480, to = 990, grey = true) } }
             update { it.copy(palette = Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true) }
         }
         val restored = SettingsStore(context).settings.value
         val work = Focus(FocusId.WORK, listOf("w"), true, setOf(2, 4), 480, 990, true)
         assertEquals(
-            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, phoneBlur = false, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false, greyPhone = true, inColour = setOf("d"), openApps = true, nextEvent = true, people = true, doubleTap = true, assistant = false, focuses = listOf(work, Focus.DEFAULTS[1]), focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))),
+            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, phoneBlur = false, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false, greyPhone = true, inColour = setOf("d"), openApps = true, nextEvent = true, people = true, doubleTap = true, assistant = false, assistantShortcut = AssistantShortcut("p", "v", "P", "Voice"), focuses = listOf(work, Focus.DEFAULTS[1]), focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))),
             restored,
         )
     }
@@ -1681,6 +1711,28 @@ class DefaultAppsTest {
         install("org.mail", Intent.ACTION_SENDTO, "mailto")
         shadowOf(context.getSystemService(TelecomManager::class.java)).setDefaultDialerPackage("org.dialer")
         assertEquals(DefaultApps("org.dialer", "org.browser", "org.mail"), AppRepository(context).defaults())
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26, 36], application = Application::class)
+class AssistantShortcutsTest {
+    @Test fun `lists the shortcuts of assistant apps for the home app only`() {
+        val context = RuntimeEnvironment.getApplication()
+        val launcher = shadowOf(context.getSystemService(LauncherApps::class.java))
+        Secure.putString(context.contentResolver, "assistant", "p.claude/.Voice")
+        fun shortcut(app: String, id: String, label: String) = launcher.addDynamicShortcut(
+            ShortcutInfo.Builder(context.createPackageContext(context.packageName, 0), id).setShortLabel(label).setIntent(Intent("x")).build()
+                .also { ReflectionHelpers.setField(it, "mPackageName", app) },
+        )
+        shortcut("p.claude", "voice", "Voice mode")
+        shortcut("p.other", "voice", "Not an assistant")
+        shortcut("com.google.android.apps.bard", "live", "Live")
+        val apps = AppRepository(context)
+        launcher.setHasShortcutHostPermission(false)
+        assertEquals(null, apps.assistantShortcuts())
+        launcher.setHasShortcutHostPermission(true)
+        assertEquals(listOf("p.claude/voice", "com.google.android.apps.bard/live"), apps.assistantShortcuts()?.map { "${it.packageName}/${it.id}" })
     }
 }
 
