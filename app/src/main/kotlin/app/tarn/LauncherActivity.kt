@@ -3,7 +3,6 @@ package app.tarn
 import android.Manifest
 import android.app.SearchManager
 import android.app.role.RoleManager
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
@@ -293,14 +292,17 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
 
     override fun openAndroidSettings() = start(Intent(SystemSettings.ACTION_SETTINGS))
 
+    override fun assistantShortcuts() = tarn.apps.assistantShortcuts()
+
     override fun openAssistant() {
+        val shortcut = tarn.settings.settings.value.assistantShortcut
+        if (shortcut != null && tarn.apps.openAssistantShortcut(shortcut)) return
         // Does the same as the phone's own gesture for the assistant.
         if (showAssist(null)) return
-        // Some assistants are only a screen to open. Android has no public name for the setting that says which.
-        val chosen = runCatching { SystemSettings.Secure.getString(contentResolver, "assistant") }.getOrNull()
-            ?.let(ComponentName::unflattenFromString)
+        // Some assistants are only a screen to open.
+        val chosen = tarn.apps.chosenAssistant()
         val opened = chosen != null && runCatching {
-            startActivity(Intent(Intent.ACTION_ASSIST).setPackage(chosen.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(Intent(Intent.ACTION_ASSIST).setPackage(chosen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.isSuccess
         if (opened) return
         tell(R.string.assistant_missing)

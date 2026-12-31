@@ -9,6 +9,12 @@
     <string name="assistant_open">Talk to the assistant</string>
     <string name="assistant">Assistant button</string>
     <string name="assistant_body">A microphone on the home screen that opens the assistant chosen in Android\'s settings, such as Gemini or ChatGPT.</string>
+    <string name="assistant_opens">The microphone opens</string>
+    <string name="assistant_itself">The phone\'s assistant</string>
+    <string name="assistant_shortcut">%1$s: %2$s</string>
+    <string name="assistant_shortcuts_body">Shortcuts come from the assistant apps on this phone. Pick the one for voice to start talking right away.</string>
+    <string name="assistant_no_shortcuts">No assistant app on this phone offers shortcuts.</string>
+    <string name="assistant_not_home">Android shows the shortcuts of assistant apps, such as their voice mode, only once TarnView is your home app.</string>
     <string name="assistant_missing">Choose your assistant app here first</string>
     <string name="back">Back</string>
     <string name="clear">Clear</string>
