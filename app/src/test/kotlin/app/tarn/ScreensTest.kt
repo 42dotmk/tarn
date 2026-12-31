@@ -207,6 +207,7 @@ class ScreensTest {
         override fun setUpWidget(id: Int) {}
         override fun removeWidget(id: Int) = change { s -> s.copy(widgets = s.widgets.filter { it.id != id }) }
         override fun openAndroidSettings() {}
+        override fun openAssistant() { asked += "assistant" }
         override fun choosePicture() { pickerOpened++ }
         override fun change(change: (Settings) -> Settings) { settings = change(settings) }
         override fun moveFavourite(app: AppEntry, step: Int) {}
@@ -1238,6 +1239,21 @@ class ScreensTest {
         assertEquals(Screen.HOME, screen)
     }
 
+    @Test fun `the assistant button can be taken away`() {
+        show()
+        shot("assistant")
+        compose.onNodeWithContentDescription("Talk to the assistant").performClick()
+        assertEquals(listOf("assistant"), asked)
+        screen = Screen.SETTINGS
+        compose.waitForIdle()
+        compose.onNodeWithText("Assistant button").performScrollTo().performClick()
+        shot("assistant-settings")
+        screen = Screen.HOME
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Talk to the assistant").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Search apps").assertIsDisplayed()
+    }
+
     @Test fun `restoring a backup asks first`() {
         screen = Screen.SETTINGS
         show()
@@ -1281,6 +1297,19 @@ class LauncherActivityTest {
         assertTrue(email.dataString.orEmpty().startsWith("mailto:contact@codechem.com?subject=TarnView%20"))
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithContentDescription("Search apps").assertIsDisplayed()
+    }
+
+    // Robolectric has no assistant of its own to show, so this covers what happens without one.
+    @Test fun `opens the chosen assistant's screen, or else the setting for it`() {
+        val started = shadowOf(compose.activity)
+        val button = compose.onNodeWithContentDescription("Talk to the assistant")
+        button.performClick()
+        assertEquals(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS, started.nextStartedActivity.action)
+        Secure.putString(compose.activity.contentResolver, "assistant", "p.assistant/.Main")
+        button.performClick()
+        val opened = started.nextStartedActivity
+        assertEquals(Intent.ACTION_ASSIST, opened.action)
+        assertEquals("p.assistant", opened.`package`)
     }
 }
 
@@ -1421,14 +1450,14 @@ class SettingsStoreTest {
             update { it.copy(widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false) }
             update { it.copy(background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, phoneBlur = false) }
             update { it.copy(greyPhone = true, inColour = setOf("d"), openApps = true) }
-            update { it.copy(nextEvent = true, people = true, doubleTap = true, focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))) }
+            update { it.copy(nextEvent = true, people = true, doubleTap = true, assistant = false, focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))) }
             update { s -> s.withFocus(FocusId.WORK) { it.copy(apps = listOf("w"), scheduled = true, days = setOf(2, 4), from = 480, to = 990, grey = true) } }
             update { it.copy(palette = Palette.LAKE, itemSize = ItemSize.SMALL, railOnLeft = true) }
         }
         val restored = SettingsStore(context).settings.value
         val work = Focus(FocusId.WORK, listOf("w"), true, setOf(2, 4), 480, 990, true)
         assertEquals(
-            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, phoneBlur = false, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false, greyPhone = true, inColour = setOf("d"), openApps = true, nextEvent = true, people = true, doubleTap = true, focuses = listOf(work, Focus.DEFAULTS[1]), focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))),
+            Settings(Palette.LAKE, framing = Framing(true, 150, 0.25f, 0.75f, true), frosted = false, frostWidth = 45, frostBlur = 20, phoneBlur = false, background = Background.PICTURE, picture = "1.jpg", pictureInGrey = true, itemSize = ItemSize.SMALL, railOnLeft = true, favourites = listOf("a"), hidden = setOf("b"), customLabels = mapOf("c" to "Camera roll"), widgets = listOf(WidgetSlot(7, 120)), widgetsInGrey = false, greyPhone = true, inColour = setOf("d"), openApps = true, nextEvent = true, people = true, doubleTap = true, assistant = false, focuses = listOf(work, Focus.DEFAULTS[1]), focusOn = FocusId.NIGHT, focusPause = FocusPause(FocusId.WORK, LocalDateTime.of(2026, 12, 28, 17, 0))),
             restored,
         )
     }

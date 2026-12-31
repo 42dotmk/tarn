@@ -69,6 +69,8 @@ data class Settings(
     val people: Boolean = false,
     /** Turns the screen off on a double tap. Needs Shizuku. */
     val doubleTap: Boolean = false,
+    /** Shows the button for the phone's assistant. */
+    val assistant: Boolean = true,
     val focuses: List<Focus> = Focus.DEFAULTS,
     /** The focus switched on by hand. */
     val focusOn: FocusId? = null,
@@ -184,6 +186,7 @@ class SettingsStore(context: Context) {
             .put("nextEvent", s.nextEvent)
             .put("people", s.people)
             .put("doubleTap", s.doubleTap)
+            .put("assistant", s.assistant)
             .put("focuses", JSONArray(s.focuses.map(::encode)))
             .putOpt("focusOn", s.focusOn?.name)
             .putOpt("focusPaused", s.focusPause?.id?.name)
@@ -256,6 +259,7 @@ class SettingsStore(context: Context) {
                 nextEvent = json.optBoolean("nextEvent"),
                 people = json.optBoolean("people"),
                 doubleTap = json.optBoolean("doubleTap"),
+                assistant = json.optBoolean("assistant", base.assistant),
                 focuses = focusesIn(json.optJSONArray("focuses")),
                 focusOn = focusIn(json.optString("focusOn")),
                 focusPause = focusIn(json.optString("focusPaused"))?.let { id ->

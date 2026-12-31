@@ -5,6 +5,7 @@ TarnView replaces your home screen with the few apps you use every day, within r
 • Your own picture or wallpaper, behind frosted glass that clears towards the letter edge.
 • Widgets from your apps, under the clock.
 • Search by part of a name or by initials.
+• A button for your phone's assistant, whichever app you chose.
 • New messages under your favourite apps, with replies from the home screen. Optional, and only after you agree.
 • Focus: at work or at night, show only the apps you choose. It can start by itself.
 • Your next appointment under the clock, and contacts in the search. Both optional.

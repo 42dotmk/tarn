@@ -10,6 +10,7 @@ every other app is one slide along the letter edge away. The letters show while 
 - **Background.** Plain, the phone's wallpaper, or a picture of your own, in colour or black and white,
   behind frosted glass that clears towards the letter edge.
 - **Search** opens from its icon, or by pulling up hard at the end of the list. It works on part of a name, initials (`gm` finds Google Maps) and original names of renamed apps.
+- **Assistant.** The microphone opens the assistant chosen in Android's settings, whichever app that is.
 - **Hold an app** for its shortcuts, or to favourite, rename, hide or uninstall it.
 - **Hold and drag** a favourite to move it.
 - **Message previews** under favourites, if you allow notification access (`previews` build only). Apps that

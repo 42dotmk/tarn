@@ -56,6 +56,8 @@ interface LauncherHost : AppActions {
     /** Starts an email in the user's own mail app. */
     fun sendFeedback()
     fun openAndroidSettings()
+    /** Shows the assistant chosen in Android's settings, whichever app that is. */
+    fun openAssistant()
     fun turnPhoneGrey(on: Boolean)
     /** Grants the permission for that through Shizuku. */
     fun allowPhoneGrey()

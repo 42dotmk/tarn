@@ -11,8 +11,8 @@ android {
         applicationId = "com.codechem.tarnview"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.8.4"
+        versionCode = 23
+        versionName = "0.8.5"
     }
 
     // Published builds are signed with the key these variables point at; see "Release" in the README.

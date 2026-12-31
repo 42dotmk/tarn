@@ -3,6 +3,7 @@ package app.tarn
 import android.Manifest
 import android.app.SearchManager
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
@@ -291,6 +292,20 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
     override fun searchWeb(query: String) = start(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query))
 
     override fun openAndroidSettings() = start(Intent(SystemSettings.ACTION_SETTINGS))
+
+    override fun openAssistant() {
+        // Does the same as the phone's own gesture for the assistant.
+        if (showAssist(null)) return
+        // Some assistants are only a screen to open. Android has no public name for the setting that says which.
+        val chosen = runCatching { SystemSettings.Secure.getString(contentResolver, "assistant") }.getOrNull()
+            ?.let(ComponentName::unflattenFromString)
+        val opened = chosen != null && runCatching {
+            startActivity(Intent(Intent.ACTION_ASSIST).setPackage(chosen.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+        if (opened) return
+        tell(R.string.assistant_missing)
+        start(Intent(SystemSettings.ACTION_VOICE_INPUT_SETTINGS))
+    }
 
     override fun openPreviewAccess() = start(Intent(SystemSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
 
