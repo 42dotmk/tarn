@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -122,6 +123,9 @@ private val IconBarHeight = 72.dp
 /** How far app rows stay from the edge of the screen. */
 private val ListMargin = 28.dp
 
+/** The least room above and below the favourites when they have a column to themselves. */
+private val WideMargin = 12.dp
+
 @Composable
 fun HomePane(
     state: LauncherState,
@@ -140,10 +144,11 @@ fun HomePane(
     onSettings: () -> Unit,
     onChooseFavourites: () -> Unit,
     lettersShown: Boolean,
+    /** Puts the clock and widgets beside the favourites instead of above them. */
+    wide: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val type = MaterialTheme.typography
     val scroll = rememberScrollState()
     val settings = state.settings
     // A touch that picks something up, to drag it or to change a widget, never also counts as a pull for the search.
@@ -191,58 +196,63 @@ fun HomePane(
                 }
             },
     ) {
-        // The clock and favourites scroll as one, behind the icons and system bars to the edges of the screen.
-        // When they fit, the favourites rest above the icons, by the thumb.
-        var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
         val besideLetters = Modifier.absolutePadding(
             left = if (settings.railOnLeft) RailWidth else 0.dp,
             right = if (settings.railOnLeft) 0.dp else RailWidth,
         )
-        BoxWithConstraints(besideLetters.fillMaxSize().fadingUnderStatusBar(bleed).onGloballyPositioned { viewport = it }) {
-            Column(
-                Modifier.fillMaxWidth().onPullUp(scroll, pullSearch).verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = maxHeight)
-                    .padding(top = bleed.top, bottom = bleed.bottom + IconBarHeight),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column {
-                    ClockHeader(clock, onClock, onDate, state.nextEvent, host::openEvent, state.focus) { ending = true }
-                    if (settings.widgets.isNotEmpty()) {
-                        Box(Modifier.padding(start = 24.dp, bottom = 24.dp)) {
-                            NotMirrored {
-                                WidgetStack(
-                                    settings, editingWidget, { pickedUp = true; onEditWidget(it) }, host,
-                                    Modifier.onGloballyPositioned { widgetArea = it }.keepsTouches(),
-                                )
-                            }
-                        }
-                    }
-                }
-                when {
-                    state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, Bleed(bleed.top, bleed.bottom + IconBarHeight), onOpen, onMenu, onReply, { host.close(listOf(it)) }, onReorder, onHold = { pickedUp = true })
-                    state.loaded -> Column(
-                        Modifier.padding(start = 28.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(state.focus?.let { stringResource(R.string.focus_empty_title, stringResource(it.id.title)) } ?: stringResource(R.string.home_empty_title), style = type.headlineSmall, color = colors.onBackground)
-                        Text(stringResource(if (state.focus != null) R.string.focus_empty_body else R.string.home_empty_body), style = type.bodyLarge, color = colors.onSurfaceVariant)
-                        Button(onChooseFavourites, Modifier.padding(top = 6.dp).keepsTouches()) {
-                            Text(stringResource(if (state.focus != null) R.string.focus_choose else R.string.choose_favourites), style = type.labelLarge)
+        var viewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        val header = @Composable {
+            Column {
+                ClockHeader(clock, onClock, onDate, state.nextEvent, host::openEvent, state.focus) { ending = true }
+                if (settings.widgets.isNotEmpty()) {
+                    Box(Modifier.padding(start = 24.dp, bottom = 24.dp)) {
+                        NotMirrored {
+                            WidgetStack(
+                                settings, editingWidget, { pickedUp = true; onEditWidget(it) }, host,
+                                Modifier.onGloballyPositioned { widgetArea = it }.keepsTouches(),
+                            )
                         }
                     }
                 }
             }
         }
+        val favourites = @Composable { covered: Bleed ->
+            when {
+                state.favourites.isNotEmpty() -> FavouriteList(state, scroll, { viewport }, covered, onOpen, onMenu, onReply, { host.close(listOf(it)) }, onReorder, onHold = { pickedUp = true })
+                state.loaded -> NoFavourites(state.focus, onChooseFavourites)
+            }
+        }
+        val underIcons = Bleed(bleed.top, bleed.bottom + IconBarHeight)
+        // Lists run behind the icons and system bars to the edges of the screen.
+        if (wide) {
+            Row(besideLetters.fillMaxSize().fadingUnderStatusBar(bleed)) {
+                ScrollingColumn(rememberScrollState(), pullSearch, underIcons, Arrangement.Top, Modifier.weight(1f)) { header() }
+                // Nothing covers this side, so the favourites rest in the middle of its full height.
+                val ends = Bleed(bleed.top + WideMargin, bleed.bottom + WideMargin)
+                ScrollingColumn(scroll, pullSearch, ends, Arrangement.Center, Modifier.weight(1f).onGloballyPositioned { viewport = it }) { favourites(ends) }
+            }
+        } else {
+            // The clock and favourites scroll as one. When they fit, the favourites rest above the icons, by the thumb.
+            ScrollingColumn(
+                scroll, pullSearch, underIcons, Arrangement.SpaceBetween,
+                besideLetters.fillMaxSize().fadingUnderStatusBar(bleed).onGloballyPositioned { viewport = it },
+            ) {
+                header()
+                favourites(underIcons)
+            }
+        }
 
         // Across from the app names, as far from the edge as they are. The letters need this place while they show.
+        // In two columns they sit under the clock instead, out of the way of both.
         AnimatedVisibility(
-            !lettersShown,
-            Modifier.align(Alignment.BottomEnd).padding(bottom = bleed.bottom),
+            wide || !lettersShown,
+            Modifier.align(if (wide) Alignment.BottomStart else Alignment.BottomEnd).padding(bottom = bleed.bottom),
             enter = fadeIn(),
             exit = fadeOut(tween(90)),
         ) {
             Row(
                 // Each icon sits 12 dp inside its button.
-                Modifier.height(IconBarHeight).padding(end = ListMargin - 12.dp).keepsTouches(),
+                Modifier.height(IconBarHeight).padding(horizontal = ListMargin - 12.dp).keepsTouches(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // At the far end, so that switching it on or off leaves the others in place.
@@ -266,6 +276,39 @@ fun HomePane(
                     }
                 }
             }
+        }
+    }
+}
+
+/** One scrolling part of the home screen. What fits is spread over the height that [covered] leaves. */
+@Composable
+private fun ScrollingColumn(
+    scroll: ScrollState,
+    onPull: () -> Unit,
+    covered: Bleed,
+    arrangement: Arrangement.Vertical,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) = BoxWithConstraints(modifier) {
+    Column(
+        Modifier.fillMaxWidth().onPullUp(scroll, onPull).verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = maxHeight)
+            .padding(top = covered.top, bottom = covered.bottom),
+        verticalArrangement = arrangement,
+    ) { content() }
+}
+
+@Composable
+private fun NoFavourites(focus: Focus?, onChoose: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    Column(
+        Modifier.padding(start = 28.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(focus?.let { stringResource(R.string.focus_empty_title, stringResource(it.id.title)) } ?: stringResource(R.string.home_empty_title), style = type.headlineSmall, color = colors.onBackground)
+        Text(stringResource(if (focus != null) R.string.focus_empty_body else R.string.home_empty_body), style = type.bodyLarge, color = colors.onSurfaceVariant)
+        Button(onChoose, Modifier.padding(top = 6.dp).keepsTouches()) {
+            Text(stringResource(if (focus != null) R.string.focus_choose else R.string.choose_favourites), style = type.labelLarge)
         }
     }
 }

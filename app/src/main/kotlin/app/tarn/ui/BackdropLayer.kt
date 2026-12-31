@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import app.tarn.core.scrimFor
 import app.tarn.data.Backdrop
 import app.tarn.data.Background
@@ -37,6 +38,9 @@ internal val Color.grey: Float get() = 0.2126f * red + 0.7152f * green + 0.0722f
 
 /** The edge of the frost is a fade this wide, as a share of the screen. */
 private const val FADE = 0.3f
+
+/** How far across the screen app names usually come. In two columns they start in the middle, so they end further out. */
+private fun namesReach(width: Dp, height: Dp) = if (isWide(width, height)) 0.9f else 0.7f
 
 /** What lies behind every screen: the theme's shade, or a picture or wallpaper dimmed by it. */
 @Composable
@@ -104,7 +108,7 @@ private fun FrostedPicture(settings: Settings, picture: Backdrop, home: Boolean)
 
     // Usually only the letters and icons sit on the clear part, so it can stay brighter. Once the frost
     // is too narrow for the app names, they sit there too and need the full contrast.
-    val names = ((0.7f - reach) / 0.2f).coerceIn(0f, 1f)
+    val names = ((namesReach(maxWidth, maxHeight) - reach) / 0.2f).coerceIn(0f, 1f)
     val clearShade = scrimOver(clear, least = 0f, wanted = 3.0 + 2.0 * names)
     val frostShade = scrimOver(covered, least = 0.15f)
     val fullShade = maxOf(scrimOver(everywhere), 0.6f)
@@ -134,7 +138,7 @@ private fun FrostedPicture(settings: Settings, picture: Backdrop, home: Boolean)
  * Where Android won't blur, or blurs more than asked, the glass is milky instead: a denser shade that hides the detail behind it.
  */
 @Composable
-private fun FrostedWallpaper(settings: Settings, home: Boolean) {
+private fun FrostedWallpaper(settings: Settings, home: Boolean) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val glass = LocalWallpaperGlass.current
     val ground = MaterialTheme.colorScheme.background
     val left = settings.railOnLeft
@@ -143,7 +147,7 @@ private fun FrostedWallpaper(settings: Settings, home: Boolean) {
     // Only the main colours are known. The blur evens out the rest, but the sharp part can stray further.
     val (darkest, brightest) = glass.greys
     fun around(margin: Float) = (darkest - margin).coerceAtLeast(0f) to (brightest + margin).coerceAtMost(1f)
-    val names = ((0.7f - reach) / 0.2f).coerceIn(0f, 1f)
+    val names = ((namesReach(maxWidth, maxHeight) - reach) / 0.2f).coerceIn(0f, 1f)
     val clearShade = scrimOver(around(0.25f), least = 0f, wanted = 3.0 + 2.0 * names)
     val blurs = glass.blursFor(settings)
     val milk = 0.45f + 0.005f * settings.frostBlur
