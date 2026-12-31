@@ -399,6 +399,7 @@ fun SettingsPane(
                 onChange { it.copy(widgetsInGrey = on) }
             }
         }
+        SwitchRow(stringResource(R.string.assistant), stringResource(R.string.assistant_body), s.assistant) { on -> onChange { it.copy(assistant = on) } }
         // Without the permission these show as off, even if a restored backup had them on.
         if (calendar != Access.NOT_IN_BUILD) {
             SwitchRow(stringResource(R.string.next_event), stringResource(R.string.next_event_body), s.nextEvent && calendar == Access.GRANTED, host::showNextEvent)

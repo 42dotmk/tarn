@@ -245,6 +245,12 @@ fun HomePane(
                 Modifier.height(IconBarHeight).padding(end = ListMargin - 12.dp).keepsTouches(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // At the far end, so that switching it on or off leaves the others in place.
+                if (settings.assistant) {
+                    IconButton(host::openAssistant) {
+                        Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.assistant_open), tint = colors.onSurfaceVariant)
+                    }
+                }
                 IconButton(onSearch) {
                     Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search_apps), tint = colors.onSurfaceVariant)
                 }

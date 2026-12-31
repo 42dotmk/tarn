@@ -6,6 +6,10 @@
     <string name="search_apps">Search apps</string>
     <string name="settings">TarnView settings</string>
     <string name="android_settings">Android settings</string>
+    <string name="assistant_open">Talk to the assistant</string>
+    <string name="assistant">Assistant button</string>
+    <string name="assistant_body">A microphone on the home screen that opens the assistant chosen in Android\'s settings, such as Gemini or ChatGPT.</string>
+    <string name="assistant_missing">Choose your assistant app here first</string>
     <string name="back">Back</string>
     <string name="clear">Clear</string>
     <string name="work_badge">Work</string>
