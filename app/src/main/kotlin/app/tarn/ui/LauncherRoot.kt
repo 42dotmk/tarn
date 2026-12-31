@@ -161,7 +161,10 @@ fun LauncherRoot(
             val height by rememberUpdatedState(fullHeight)
             when (screen) {
                 Screen.HOME, Screen.APPS -> {
-                    val railHeight = maxHeight * 0.66f
+                    val wide = isWide(maxWidth, maxHeight)
+                    // A phone on its side has little height, so the letters take all of it.
+                    val railHeight = if (wide) maxHeight - 32.dp else maxHeight * 0.66f
+                    val railHeightNow by rememberUpdatedState(with(LocalDensity.current) { railHeight.toPx() })
                     val railTop = maxHeight - railHeight - 16.dp
                     val gap = with(LocalDensity.current) { 16.dp.toPx() }
                     val railPixels = with(LocalDensity.current) { RailWidth.toPx() }
@@ -169,16 +172,15 @@ fun LauncherRoot(
                         starts = { at, width ->
                             val inwards = if (onLeft) at.x else width - at.x
                             // Letters that already show take their own touches, so a tap on one opens it.
-                            val onLetters = revealed && inwards <= railPixels && at.y in height * 0.34f - gap..height - gap
+                            val onLetters = revealed && inwards <= railPixels && at.y in height - gap - railHeightNow..height - gap
                             current == Screen.HOME && sections.isNotEmpty() && editingWidget == null &&
-                                inwards <= width * REVEAL_SHARE && !onLetters && !keepers.holds(at, area)
+                                inwards <= minOf(width.toFloat(), height) * REVEAL_SHARE && !onLetters && !keepers.holds(at, area)
                         },
                         onDown = {
                             touchingSide = true
                             revealed = true
                         },
                         onSlide = { y ->
-                            val railHeightNow = height * 0.66f
                             letter = railIndexAt(y - (height - railHeightNow - gap), railHeightNow, sections.size)
                             goTo(Screen.APPS)
                         },
@@ -199,6 +201,7 @@ fun LauncherRoot(
                                     onSearch = { onScreen(Screen.SEARCH) },
                                     onSettings = { onScreen(Screen.SETTINGS) },
                                     lettersShown = revealed,
+                                    wide = wide,
                                     onChooseFavourites = {
                                         val focus = state.focus
                                         if (focus != null) choosingFor = focus.id

@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.runtime.CompositionLocalProvider
@@ -87,6 +88,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person as ChatPerson
@@ -337,6 +339,97 @@ class ScreensTest {
     }
 
     private fun shot(name: String) = compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/shots/$name.png")
+
+    @Test fun `on its side the clock sits beside the favourites`() {
+        settings = settings.copy(widgets = listOf(WidgetSlot(1, 90)))
+        var size by mutableStateOf(DpSize(411.dp, 891.dp))
+        compose.setContent { DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) { Launcher() } }
+        fun place(name: String) = compose.onNodeWithText(name).fetchSemanticsNode().boundsInRoot
+        fun described(name: String) = compose.onNodeWithContentDescription(name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        fun middle() = compose.onRoot().fetchSemanticsNode().size.width / 2
+        assertTrue(place("Phone").top > described("17:42").bottom)
+
+        // Turning the phone moves everything over, widgets included.
+        fun turn(to: DpSize) {
+            size = to
+            compose.waitForIdle()
+        }
+        turn(DpSize(891.dp, 411.dp))
+        shot("sideways")
+        assertTrue(described("17:42").right < middle())
+        assertTrue(described("Android settings").right < middle())
+        listOf("Phone", "Messages", "Camera", "Browser", "Music").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+            assertTrue(place(it).left > middle() * 0.9f)
+        }
+
+        turn(DpSize(411.dp, 891.dp))
+        assertTrue(place("Phone").top > described("17:42").bottom)
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-420dpi")
+    fun `on its side the favourites scroll, open and move by themselves`() {
+        settings = settings.copy(favourites = apps.take(14).map { it.key })
+        showWithBars()
+        val clock = compose.onNodeWithContentDescription("17:42")
+        // Most of an app's name can be tapped: the letters only take a strip as wide as upright.
+        compose.onAllNodes(isRoot()).onLast().performTouchInput { click(Offset(width * 0.8f, height * 0.5f)) }
+        compose.waitForIdle()
+        assertEquals(1, opened.size)
+        compose.onNodeWithText("Bank").performTouchInput {
+            down(center)
+            advanceEventTime(700)
+            repeat(10) { moveBy(Offset(0f, 54.dp.toPx() / 5)) }
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(listOf("Authenticator", "Books", "Browser", "Bank"), favouriteNames().take(4))
+        // The clock stays while the list scrolls to its end, and pulling on opens the search.
+        fun pull() {
+            compose.onAllNodes(isRoot()).onLast().performTouchInput { swipe(Offset(width * 0.6f, height * 0.9f), Offset(width * 0.6f, height * 0.05f), 300) }
+            compose.waitForIdle()
+        }
+        pull()
+        clock.assertIsDisplayed()
+        assertEquals(Screen.HOME, screen)
+        repeat(4) { if (screen == Screen.HOME) pull() }
+        assertEquals(Screen.SEARCH, screen)
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-420dpi")
+    fun `on its side the letters take the full height`() {
+        backdrop = BackgroundStore.backdropOf(forest(), 60)
+        settings = settings.copy(background = Background.PICTURE)
+        show()
+        shot("sideways-frost")
+        compose.mainClock.autoAdvance = false
+        // With the clock stopped, one step may only bring up the change and the next one draw it.
+        fun settle() = repeat(2) {
+            compose.mainClock.advanceTimeBy(400)
+            compose.waitForIdle()
+        }
+        val all = compose.onRoot()
+        all.performTouchInput { click(Offset(width * 0.95f, height * 0.5f)) }
+        settle()
+        assertEquals(Screen.HOME, screen)
+        shot("sideways-letters")
+        // The buttons are out of their way, so they stay.
+        compose.onNodeWithContentDescription("Search apps").assertIsDisplayed()
+        // The first letter is close to the top.
+        all.performTouchInput { down(Offset(width * 0.97f, height * 0.07f)) }
+        settle()
+        assertEquals(Screen.APPS, screen)
+        shot("sideways-apps")
+        compose.onNodeWithText("Authenticator").assertIsDisplayed()
+        all.performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        screen = Screen.HOME
+        settings = settings.copy(railOnLeft = true, favourites = emptyList())
+        compose.waitForIdle()
+        shot("sideways-left-empty")
+        val clock = compose.onNodeWithContentDescription("17:42").fetchSemanticsNode().boundsInRoot
+        assertTrue(clock.left > all.fetchSemanticsNode().size.width / 2)
+    }
 
     @Test fun home() {
         show()

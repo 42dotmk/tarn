@@ -15,7 +15,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import kotlin.math.abs
 
-/** Touches on this share of the home screen, on the letters' side, bring the letters up. */
+/** Touches this close to the letters' side of the home screen, as a share of its shorter side, bring the letters up. */
 const val REVEAL_SHARE = 0.3f
 
 /** How long the letters stay after a tap. */
