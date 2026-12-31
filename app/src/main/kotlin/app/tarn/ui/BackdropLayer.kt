@@ -39,7 +39,7 @@ internal val Color.grey: Float get() = 0.2126f * red + 0.7152f * green + 0.0722f
 /** The edge of the frost is a fade this wide, as a share of the screen. */
 private const val FADE = 0.3f
 
-/** How far across the screen app names usually come. In two columns they start in the middle, so they end further out. */
+/** How far across the screen text usually comes. In two columns the clock and date start in the middle, so they end further out. */
 private fun namesReach(width: Dp, height: Dp) = if (isWide(width, height)) 0.9f else 0.7f
 
 /** What lies behind every screen: the theme's shade, or a picture or wallpaper dimmed by it. */
