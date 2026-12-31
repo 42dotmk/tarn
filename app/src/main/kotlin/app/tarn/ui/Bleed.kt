@@ -16,6 +16,10 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** Whether there is room for two columns: a phone on its side, or a tablet that is wider than it is tall. */
+fun isWide(width: Dp, height: Dp): Boolean = width > height && width >= 560.dp
 
 /** How far the system bars reach into the screen at the top and bottom. */
 class Bleed(val top: Dp, val bottom: Dp)
