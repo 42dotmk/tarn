@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.tarn.R
 import app.tarn.core.AppEntry
+import app.tarn.data.Conversation
 import app.tarn.data.Settings
 
 interface AppActions {
@@ -41,6 +42,8 @@ interface AppActions {
     fun toggleFavourite(app: AppEntry)
     fun toggleHidden(app: AppEntry)
     fun toggleInColour(app: AppEntry)
+    /** Removes these from the phone's notifications. The app keeps its messages. */
+    fun clear(conversations: List<Conversation>)
     fun close(apps: List<AppEntry>)
     fun rename(app: AppEntry, label: String)
     fun openInfo(app: AppEntry)
@@ -48,14 +51,14 @@ interface AppActions {
 }
 
 @Composable
-fun AppSheet(app: AppEntry, settings: Settings, actions: AppActions, isOpen: Boolean, onDismiss: () -> Unit) {
+fun AppSheet(app: AppEntry, settings: Settings, actions: AppActions, isOpen: Boolean, messages: List<Conversation>, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
-        AppSheetContent(app, settings, actions, isOpen, onDismiss)
+        AppSheetContent(app, settings, actions, isOpen, messages, onDismiss)
     }
 }
 
 @Composable
-fun AppSheetContent(app: AppEntry, settings: Settings, actions: AppActions, isOpen: Boolean, onDismiss: () -> Unit) {
+fun AppSheetContent(app: AppEntry, settings: Settings, actions: AppActions, isOpen: Boolean, messages: List<Conversation>, onDismiss: () -> Unit) {
     var renaming by remember { mutableStateOf(false) }
     val shortcuts = remember(app.key) { actions.shortcuts(app) }
     fun then(action: () -> Unit): () -> Unit = { action(); onDismiss() }
@@ -76,6 +79,7 @@ fun AppSheetContent(app: AppEntry, settings: Settings, actions: AppActions, isOp
             }
             HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
         }
+        if (messages.isNotEmpty()) Action(clearLabel(messages.size), then { actions.clear(messages) })
         if (isOpen) Action(stringResource(R.string.action_close), then { actions.close(listOf(app)) })
         val favourite = app.key in settings.favourites
         Action(

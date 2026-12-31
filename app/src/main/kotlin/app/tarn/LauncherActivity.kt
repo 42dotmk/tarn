@@ -351,6 +351,8 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
     /** Opens the system's list, because Android stops showing the prompt once it has been refused twice. */
     override fun makeDefaultHome() = start(Intent(SystemSettings.ACTION_HOME_SETTINGS))
 
+    override fun clear(conversations: List<Conversation>) = NotificationListener.clear(conversations)
+
     override fun reply(app: AppEntry, conversation: Conversation, text: String): Boolean {
         val passed = conversation.reply?.let { sendReply(this, it, text) } == true
         val message = getString(if (passed) R.string.reply_passed else R.string.reply_failed, app.label)

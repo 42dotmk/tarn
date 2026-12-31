@@ -59,10 +59,10 @@
     <string name="settings_favourites">Favourites</string>
     <string name="settings_favourites_body">%1$d chosen</string>
     <string name="settings_notifications">Message previews</string>
-    <string name="settings_notifications_off">Off. Show new messages under your apps and reply to them.</string>
+    <string name="settings_notifications_off">Off. Show new messages under your apps. Reply to them, or swipe them away.</string>
     <string name="settings_notifications_on">On. Messages stay on this phone.</string>
     <string name="previews_ask">Let TarnView read your notifications?</string>
-    <string name="previews_ask_body">TarnView reads the notifications of all your apps, including who wrote to you and what they wrote, to show new messages under your apps and let you reply from there. It does this whenever notifications arrive, even while TarnView is in the background.\n\nThey are only kept in memory while they are in your notifications. TarnView has no internet access, so it can’t send them anywhere. A reply goes to the app the message came from, when you tap send.\n\nIf you agree, Android asks next. You can take the access back there at any time.</string>
+    <string name="previews_ask_body">TarnView reads the notifications of all your apps, including who wrote to you and what they wrote, to show new messages under your apps and let you reply to them or clear them from there. It does this whenever notifications arrive, even while TarnView is in the background.\n\nThey are only kept in memory while they are in your notifications. TarnView has no internet access, so it can’t send them anywhere. A reply goes to the app the message came from, when you tap send.\n\nIf you agree, Android asks next. You can take the access back there at any time.</string>
     <string name="agree">Agree</string>
     <string name="not_now">Not now</string>
     <string name="search_all">Search apps and people</string>
@@ -164,7 +164,7 @@
     <string name="grey_steps">1. On the phone, open Settings, About phone, Software information and tap Build number seven times.\n2. In Settings, Developer options, turn on USB debugging. If it is greyed out on a Samsung, turn off Auto Blocker first, under Security and privacy.\n3. On the computer, install Android’s platform-tools, connect the phone by cable and accept the prompt on the phone.\n4. Run this on the computer. The switch then appears here. You can turn USB debugging off again.</string>
     <string name="grey_shizuku">Set up with Shizuku</string>
     <string name="open_apps">Open apps</string>
-    <string name="open_apps_body">Marks open apps with a dot. Swipe one away from its side of the screen to close it, or close them all with the power button on the home screen.</string>
+    <string name="open_apps_body">Marks open apps with a dot. Swipe one away from its side of the screen to close it (the first swipe clears its messages, if it shows any), or close them all with the power button on the home screen.</string>
     <string name="is_open">Open</string>
     <string name="action_close">Close</string>
     <string name="close_all">Close all apps</string>
@@ -241,6 +241,11 @@
     <string name="widget_remove">Remove</string>
     <string name="widget_done">Done</string>
 
+    <plurals name="action_clear">
+        <item quantity="one">Clear message</item>
+        <item quantity="other">Clear %1$d messages</item>
+    </plurals>
+    <string name="reply_clear">Clear</string>
     <string name="reply_to">Reply in %1$s</string>
     <string name="reply_hint">Write a reply</string>
     <string name="reply_send">Send reply</string>

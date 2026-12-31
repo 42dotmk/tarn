@@ -35,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -50,6 +52,7 @@ fun ReplySheet(
     conversations: List<Conversation>,
     drafts: MutableMap<String, String>,
     onSend: (Conversation, String) -> Boolean,
+    onClear: (Conversation) -> Unit,
     onOpen: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -57,7 +60,7 @@ fun ReplySheet(
         onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
     ) {
-        ReplyContent(app, conversations, drafts, onSend, onOpen, onDismiss)
+        ReplyContent(app, conversations, drafts, onSend, onClear, onOpen, onDismiss)
     }
 }
 
@@ -71,6 +74,7 @@ private fun ReplyContent(
     conversations: List<Conversation>,
     drafts: MutableMap<String, String>,
     onSend: (Conversation, String) -> Boolean,
+    onClear: (Conversation) -> Unit,
     onOpen: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -91,11 +95,24 @@ private fun ReplyContent(
         }
     }
 
+    fun clear() {
+        if (live == null) return
+        onClear(live)
+        val next = conversations.firstOrNull { it.key != live.key }
+        if (next == null) onDismiss() else chosen = next
+    }
+
     Column(Modifier.imePadding().padding(bottom = 16.dp)) {
         Row(Modifier.padding(start = 28.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(shown.title.ifEmpty { app.label }, style = type.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(app.label, style = type.bodyMedium, color = colors.onSurfaceVariant)
+            }
+            if (live != null) {
+                val clear = clearLabel(1)
+                TextButton(::clear, Modifier.semantics { contentDescription = clear }) {
+                    Text(stringResource(R.string.reply_clear), style = type.labelLarge)
+                }
             }
             TextButton(onOpen) { Text(stringResource(R.string.reply_open_app), style = type.labelLarge) }
         }

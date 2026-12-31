@@ -15,7 +15,8 @@ to CodeChem or anyone else.
   reply. For that it reads the notifications of all your apps, including who wrote to you and what they wrote, also
   while TarnView is in the background. It asks you first, and Android asks again. TarnView keeps notifications in memory
   only while they are in your notifications, and never saves them. When you tap send, your reply goes to the app the
-  message came from, and that app sends it.
+  message came from, and that app sends it. When you clear a message, TarnView removes it from your notifications; the
+  app it came from keeps it.
 - **Your calendar, only if you switch on Next event.** TarnView reads the appointments of the coming day to show the next
   one under the clock. It keeps them in memory only. Android asks you first.
 - **Your contacts, only if you switch on Contacts in search.** While you search, TarnView reads the names and phone numbers

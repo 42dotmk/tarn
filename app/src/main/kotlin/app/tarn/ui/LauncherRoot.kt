@@ -215,7 +215,7 @@ fun LauncherRoot(
                                     },
                                 )
                             } else {
-                                AppsPane(state, letter, railTop, railHeight, bleed, host::open, openMenu, openReply, { host.close(listOf(it)) })
+                                AppsPane(state, letter, railTop, railHeight, bleed, host::open, openMenu, openReply, { host.close(listOf(it)) }, host::clear)
                             }
                         }
                         DepthRail(
@@ -273,12 +273,13 @@ fun LauncherRoot(
             }
         }
         // Looked up by key so the sheet follows a rename and closes when the app is uninstalled.
-        state.apps.find { it.key == menuFor }?.let { app -> AppSheet(app, state.settings, host, state.isOpen(app)) { menuFor = null } }
+        state.apps.find { it.key == menuFor }?.let { app -> AppSheet(app, state.settings, host, state.isOpen(app), state.previewOf(app)?.conversations.orEmpty()) { menuFor = null } }
         state.apps.find { it.key == replyFor }?.let { app ->
             ReplySheet(
                 app,
                 state.previewOf(app)?.conversations.orEmpty(),
                 drafts,
+                onClear = { host.clear(listOf(it)) },
                 onSend = { conversation, text -> host.reply(app, conversation, text) },
                 onOpen = {
                     replyFor = null
