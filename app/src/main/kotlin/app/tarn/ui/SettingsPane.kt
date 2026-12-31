@@ -441,6 +441,19 @@ fun SettingsPane(
                 TextButton({ onUnhide(app) }) { Text(stringResource(R.string.action_unhide)) }
             }
         }
+        GroupTitle(stringResource(R.string.history))
+        var clearing by remember { mutableStateOf(false) }
+        LinkRow(
+            stringResource(R.string.history_clear),
+            stringResource(if (state.history.isEmpty()) R.string.history_empty else R.string.history_clear_body),
+        ) { clearing = state.history.isNotEmpty() }
+        if (clearing) AlertDialog(
+            onDismissRequest = { clearing = false },
+            title = { Text(stringResource(R.string.history_clear_ask), style = MaterialTheme.typography.headlineSmall) },
+            text = { Text(stringResource(R.string.history_clear_ask_body)) },
+            confirmButton = { TextButton({ clearing = false; host.clearHistory() }) { Text(stringResource(R.string.clear)) } },
+            dismissButton = { TextButton({ clearing = false }) { Text(stringResource(R.string.cancel)) } },
+        )
         GroupTitle(stringResource(R.string.backup))
         var replacing by remember { mutableStateOf(false) }
         LinkRow(stringResource(R.string.backup_save), stringResource(R.string.backup_save_body), host::saveBackup)

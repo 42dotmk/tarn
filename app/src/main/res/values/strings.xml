@@ -28,7 +28,16 @@
     <string name="choose_favourites">Choose favourites</string>
 
     <string name="search_none">No app matches “%1$s”</string>
+    <string name="search_none_all">No app or person matches “%1$s”</string>
     <string name="search_web">Search the web</string>
+    <string name="search_play">Search the Play Store</string>
+    <string name="history">Search history</string>
+    <string name="history_forget">Remove %1$s from the search history</string>
+    <string name="history_clear">Clear search history</string>
+    <string name="history_clear_body">Apps you opened from the search, and what you looked for on the web and in the Play Store. Only on this phone.</string>
+    <string name="history_empty">There is nothing in it.</string>
+    <string name="history_clear_ask">Clear the search history?</string>
+    <string name="history_clear_ask_body">Everything in it is removed for good. To remove one item, open the search and tap its x.</string>
 
     <string name="action_add_favourite">Add to favourites</string>
     <string name="action_remove_favourite">Remove from favourites</string>

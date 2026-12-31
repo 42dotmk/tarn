@@ -21,6 +21,9 @@ to CodeChem or anyone else.
 - **Your contacts, only if you switch on Contacts in search.** While you search, TarnView reads the names and phone numbers
   in your contacts to find people by name. It keeps them in memory only. Android asks you first. Calling or messaging
   someone opens your phone or messaging app with their number filled in; TarnView never calls or sends anything itself.
+- **Your search history.** TarnView keeps the last 20 apps you opened from its search and texts you looked for on the web or
+  in the Play Store, to show them again. People you find are not kept. You can remove each item in the search, or
+  all of them in Settings. The history stays on this phone and is not part of any backup.
 - **A background picture you choose.** TarnView keeps its own copy, reduced to screen size.
 - **Your open apps, only if you switch this on.** TarnView then uses Shizuku, a separate app, to see which apps are open
   and to close the ones you ask it to. The list isn't saved. Turning off the screen with a double tap also goes through Shizuku.
@@ -42,7 +45,7 @@ it, and anyone who can open the file can read which apps you use.
 
 TarnView shares no data. Send feedback starts an email to CodeChem in your own mail app, with your TarnView version, phone
 model and Android version filled in. You can change or delete that, and nothing goes out until you send it. Searching the
-web, or opening an app, the assistant, a widget or this page, hands over to other apps, which have privacy policies of their own.
+web or the Play Store, or opening an app, the assistant, a widget or this page, hands over to other apps, which have privacy policies of their own.
 Android may let the assistant see what is on the screen when you open it, as it does for the phone's own assistant gesture. You
 can turn that off in Android's settings for the assistant.
 

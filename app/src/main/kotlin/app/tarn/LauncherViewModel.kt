@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.tarn.core.CalendarEvent
 import app.tarn.core.Focus
 import app.tarn.core.Framing
+import app.tarn.core.PastSearch
 import app.tarn.core.Person
 import app.tarn.core.nextEvent
 import app.tarn.core.AppEntry
@@ -59,6 +60,8 @@ data class LauncherState(
     val nextEvent: CalendarEvent? = null,
     val people: List<Person> = emptyList(),
     val hidden: List<AppEntry> = emptyList(),
+    /** What the search was used for, newest first. It may name apps that are gone. */
+    val history: List<PastSearch> = emptyList(),
     val previews: Map<String, Preview> = emptyMap(),
     /** The open apps, as far as Tarn can tell. */
     val open: List<AppEntry> = emptyList(),
@@ -116,8 +119,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     val state: StateFlow<LauncherState> =
-        combine(withApps, tarn.agenda.events, tarn.people.people, tarn.minutes.now) { state, events, people, now ->
-            state.copy(nextEvent = nextEvent(events, now), people = people)
+        combine(withApps, tarn.agenda.events, tarn.people.people, tarn.minutes.now, tarn.history.searches) { state, events, people, now, history ->
+            state.copy(nextEvent = nextEvent(events, now), people = people, history = history)
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Eagerly, LauncherState(settings = tarn.settings.settings.value))

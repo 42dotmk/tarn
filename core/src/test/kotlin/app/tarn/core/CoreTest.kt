@@ -189,3 +189,16 @@ class FavouritesTest {
         assertEquals(saved, saved.movedBy("gone", 1, setOf("a", "b")))
     }
 }
+
+class HistoryTest {
+    @Test fun `history keeps the newest, each once`() {
+        val pizza = PastSearch.Elsewhere("Pizza", SearchPlace.WEB)
+        val inStore = PastSearch.Elsewhere("pizza", SearchPlace.PLAY_STORE)
+        val history = listOf(pizza, inStore).remembering(PastSearch.Elsewhere("pizza", SearchPlace.WEB))
+        assertEquals(listOf(PastSearch.Elsewhere("pizza", SearchPlace.WEB), inStore), history)
+        assertEquals(listOf(inStore), history.forgetting(pizza))
+        val many = (1..30).fold(emptyList<PastSearch>()) { all, n -> all.remembering(PastSearch.App("$n")) }
+        assertEquals(HISTORY_LIMIT, many.size)
+        assertEquals(PastSearch.App("30"), many.first())
+    }
+}

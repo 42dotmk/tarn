@@ -11,6 +11,8 @@ every other app is one slide along the letter edge away. The letters show while 
 - **Background.** Plain, the phone's wallpaper, or a picture of your own, in colour or black and white,
   behind frosted glass that clears towards the letter edge.
 - **Search** opens from its icon, or by pulling up hard at the end of the list. It works on part of a name, initials (`gm` finds Google Maps) and original names of renamed apps.
+  When nothing matches, it can look on the web, in your own browser, or in the Play Store. Earlier searches show
+  until you remove them, one by one or all at once.
 - **Assistant.** The microphone opens the assistant chosen in Android's settings, whichever app that is.
   It can also open one of that app's shortcuts, such as its voice mode, if the app has one.
 - **Hold an app** for its shortcuts, or to favourite, rename, hide or uninstall it.

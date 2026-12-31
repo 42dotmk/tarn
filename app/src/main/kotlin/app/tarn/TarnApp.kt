@@ -5,6 +5,7 @@ import app.tarn.data.Agenda
 import app.tarn.data.AppRepository
 import app.tarn.data.BackgroundStore
 import app.tarn.data.Backup
+import app.tarn.data.HistoryStore
 import app.tarn.data.IconLoader
 import app.tarn.data.Minutes
 import app.tarn.data.OpenApps
@@ -14,6 +15,7 @@ import app.tarn.data.SettingsStore
 
 class TarnApp : Application() {
     val settings by lazy { SettingsStore(this) }
+    val history by lazy { HistoryStore(this) }
     val apps by lazy { AppRepository(this) }
     val backgrounds by lazy { BackgroundStore(this) }
     val phoneGrey by lazy { PhoneGrey(this, settings) }

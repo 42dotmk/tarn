@@ -1,7 +1,6 @@
 package app.tarn
 
 import android.Manifest
-import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -30,7 +29,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tarn.core.AppEntry
 import app.tarn.core.CalendarEvent
 import app.tarn.core.FocusId
+import app.tarn.core.PastSearch
 import app.tarn.core.Person
+import app.tarn.core.SearchPlace
 import app.tarn.data.Agenda
 import app.tarn.data.AppIcon
 import app.tarn.data.Conversation
@@ -288,7 +289,16 @@ class LauncherActivity : ComponentActivity(), LauncherHost {
     override fun openCalendar() =
         start(Intent(Intent.ACTION_VIEW, Uri.withAppendedPath(CalendarContract.CONTENT_URI, "time/${System.currentTimeMillis()}")))
 
-    override fun searchWeb(query: String) = start(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query))
+    override fun searchIn(place: SearchPlace, query: String) {
+        val opened = tarn.apps.searches(query, place).any { intent ->
+            runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        }
+        if (opened) model.screen.value = Screen.HOME else tell(R.string.cannot_open_action)
+    }
+
+    override fun remember(search: PastSearch) = tarn.history.remember(search)
+    override fun forget(search: PastSearch) = tarn.history.forget(search)
+    override fun clearHistory() = tarn.history.clear()
 
     override fun openAndroidSettings() = start(Intent(SystemSettings.ACTION_SETTINGS))
 
