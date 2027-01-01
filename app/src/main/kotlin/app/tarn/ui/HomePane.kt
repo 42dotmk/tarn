@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -65,6 +64,7 @@ import app.tarn.R
 import app.tarn.core.AppEntry
 import app.tarn.core.CalendarEvent
 import app.tarn.core.Focus
+import app.tarn.data.Settings
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -118,13 +118,11 @@ internal fun formatTime(context: Context, at: Date): String {
     return DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton), at).toString()
 }
 
-private val IconBarHeight = 72.dp
-
 /** How far app rows stay from the edge of the screen. */
 private val ListMargin = 28.dp
 
-/** The least room above and below the favourites when they have a column to themselves. */
-private val WideMargin = 12.dp
+/** The least room between what the screen shows and its top or bottom. */
+private val EndMargin = 12.dp
 
 @Composable
 fun HomePane(
@@ -148,7 +146,6 @@ fun HomePane(
     wide: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
     val settings = state.settings
     // A touch that picks something up, to drag it or to change a widget, never also counts as a pull for the search.
@@ -222,72 +219,52 @@ fun HomePane(
                 state.loaded -> NoFavourites(state.focus, onChooseFavourites)
             }
         }
-        val underIcons = Bleed(bleed.top, bleed.bottom + IconBarHeight)
-        val buttons = @Composable {
-            Row(
-                // Each icon sits 12 dp inside its button.
-                Modifier.height(IconBarHeight).padding(horizontal = ListMargin - 12.dp).keepsTouches(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // At the far end, so that switching it on or off leaves the others in place.
-                if (settings.assistant) {
-                    IconButton(host::openAssistant) {
-                        Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.assistant_open), tint = colors.onSurfaceVariant)
-                    }
-                }
-                IconButton(onSearch) {
-                    Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search_apps), tint = colors.onSurfaceVariant)
-                }
-                IconButton(onSettings) {
-                    Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), tint = colors.onSurfaceVariant)
-                }
-                IconButton(host::openAndroidSettings) {
-                    Icon(painterResource(R.drawable.ic_android_settings), stringResource(R.string.android_settings), tint = colors.onSurfaceVariant)
-                }
-                if (settings.openApps) {
-                    IconButton({ closing = true }) {
-                        Icon(painterResource(R.drawable.ic_power), stringResource(R.string.close_all), tint = colors.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-        // Lists run behind the icons and system bars to the edges of the screen.
+        val aboveEdge = Bleed(bleed.top, bleed.bottom + EndMargin)
+        // Lists run behind the system bars to the edges of the screen.
         if (wide) {
             Row(besideLetters.fillMaxSize().fadingUnderStatusBar(bleed)) {
                 // Nothing covers this side, so the favourites rest in the middle of its full height.
-                val ends = Bleed(bleed.top + WideMargin, bleed.bottom + WideMargin)
+                val ends = Bleed(bleed.top + EndMargin, bleed.bottom + EndMargin)
                 ScrollingColumn(scroll, pullSearch, ends, Arrangement.Center, Modifier.weight(1f).onGloballyPositioned { viewport = it }) { favourites(ends) }
-                // The clock and buttons share the letters' side and lean towards it, as the favourites do towards theirs.
-                // The letters show beside them, so the buttons can stay.
-                val upright = LocalLayoutDirection.current
+                // The clock takes the letters' side and leans towards it, as the favourites do towards theirs.
                 val towardsLetters = if (settings.railOnLeft) LayoutDirection.Ltr else LayoutDirection.Rtl
                 CompositionLocalProvider(LocalLayoutDirection provides towardsLetters) {
-                    Box(Modifier.weight(1f)) {
-                        ScrollingColumn(rememberScrollState(), pullSearch, underIcons, Arrangement.Top, Modifier.fillMaxSize()) { header() }
-                        Box(Modifier.align(Alignment.BottomStart).padding(bottom = bleed.bottom)) {
-                            // In the same order as upright.
-                            CompositionLocalProvider(LocalLayoutDirection provides upright) { buttons() }
-                        }
-                    }
+                    ScrollingColumn(rememberScrollState(), pullSearch, aboveEdge, Arrangement.Top, Modifier.weight(1f)) { header() }
                 }
             }
         } else {
-            // The clock and favourites scroll as one. When they fit, the favourites rest above the icons, by the thumb.
+            // The clock and favourites scroll as one. When they fit, the favourites rest at the bottom, by the thumb.
             ScrollingColumn(
-                scroll, pullSearch, underIcons, Arrangement.SpaceBetween,
+                scroll, pullSearch, aboveEdge, Arrangement.SpaceBetween,
                 besideLetters.fillMaxSize().fadingUnderStatusBar(bleed).onGloballyPositioned { viewport = it },
             ) {
                 header()
-                favourites(underIcons)
+                favourites(aboveEdge)
             }
-            // Across from the app names, as far from the edge as they are. The letters need this place while they show.
-            AnimatedVisibility(
-                !lettersShown,
-                Modifier.align(Alignment.BottomEnd).padding(bottom = bleed.bottom),
-                enter = fadeIn(),
-                exit = fadeOut(tween(90)),
-            ) { buttons() }
         }
+        // In the strip that is kept free for the letters, so they take no room from anything else.
+        AnimatedVisibility(
+            !lettersShown,
+            Modifier.align(Alignment.BottomEnd).padding(bottom = bleed.bottom + EndMargin),
+            enter = fadeIn(),
+            exit = fadeOut(tween(90)),
+        ) { HomeButtons(settings, host, onSearch, onSettings) { closing = true } }
+    }
+}
+
+/** Stacked with the most used at the bottom, by the thumb. Those that can be switched on or off leave search in place. */
+@Composable
+private fun HomeButtons(settings: Settings, host: LauncherHost, onSearch: () -> Unit, onSettings: () -> Unit, onCloseAll: () -> Unit) {
+    val button = @Composable { icon: Int, name: Int, onClick: () -> Unit ->
+        IconButton(onClick) { Icon(painterResource(icon), stringResource(name), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+    // Each icon sits 12 dp inside its button and is as far from the edge as the app names are from theirs.
+    Column(Modifier.padding(horizontal = ListMargin - 12.dp).keepsTouches(slides = true)) {
+        if (settings.openApps) button(R.drawable.ic_power, R.string.close_all, onCloseAll)
+        button(R.drawable.ic_android_settings, R.string.android_settings, host::openAndroidSettings)
+        button(R.drawable.ic_settings, R.string.settings, onSettings)
+        if (settings.assistant) button(R.drawable.ic_mic, R.string.assistant_open, host::openAssistant)
+        button(R.drawable.ic_search, R.string.search_apps, onSearch)
     }
 }
 

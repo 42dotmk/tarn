@@ -32,7 +32,7 @@ With made-up apps and messages.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/home.png" width="250" alt="Home screen with a clock and four favourite apps, one showing a new message"><br>Home screen</td>
+    <td align="center"><img src="docs/screenshots/home.png" width="250" alt="Home screen with a clock and four favourite apps, one showing a new message, and buttons stacked at the bottom right"><br>Home screen</td>
     <td align="center"><img src="docs/screenshots/letters.png" width="250" alt="Finger on the letter C, with the apps under C beside it"><br>Slide along the letters</td>
     <td align="center"><img src="docs/screenshots/frost.png" width="250" alt="Home screen over a misty forest picture, frosted behind the app names"><br>Your picture, behind frosted glass</td>
   </tr>

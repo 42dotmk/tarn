@@ -179,8 +179,9 @@ fun LauncherRoot(
                             val inwards = if (onLeft) at.x else width - at.x
                             // Letters that already show take their own touches, so a tap on one opens it.
                             val onLetters = revealed && inwards <= railPixels && at.y in height - gap - railHeightNow..height - gap
-                            current == Screen.HOME && sections.isNotEmpty() && editingWidget == null &&
-                                inwards <= minOf(width.toFloat(), height) * REVEAL_SHARE && !onLetters && !keepers.holds(at, area)
+                            val reveals = current == Screen.HOME && sections.isNotEmpty() && editingWidget == null &&
+                                inwards <= minOf(width.toFloat(), height) * REVEAL_SHARE && !onLetters
+                            if (reveals) keepers.touch(at, area) else SideTouch.IGNORED
                         },
                         onDown = {
                             touchingSide = true
