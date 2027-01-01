@@ -430,10 +430,9 @@ class ScreensTest {
         settle()
         assertEquals(Screen.HOME, screen)
         shot("sideways-letters")
-        // They show beside the buttons, which stay.
-        val buttons = compose.onNodeWithContentDescription("Android settings").fetchSemanticsNode().boundsInRoot
-        val rail = compose.onNodeWithContentDescription("All apps by letter").fetchSemanticsNode().boundsInRoot
-        assertTrue(buttons.right <= rail.left)
+        // They take the place of the buttons.
+        compose.onNodeWithContentDescription("Android settings").assertDoesNotExist()
+        compose.onNodeWithContentDescription("All apps by letter").assertIsDisplayed()
         // The first letter is close to the top.
         all.performTouchInput { down(Offset(width * 0.97f, height * 0.07f)) }
         settle()
@@ -939,12 +938,13 @@ class ScreensTest {
         // Something shows between the icons and the bottom edge.
         val rows = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
         assertTrue(rows.any { it.left == 0f && it.bottom > screen.bottom - 5 })
-        // Scrolled to the end, the last one rests clear of the icons.
+        // Scrolled to the end, the last one rests beside the lowest icon, clear of the gesture bar.
         compose.onAllNodes(isRoot()).onLast().performTouchInput { swipe(Offset(width * 0.3f, height * 0.8f), Offset(width * 0.3f, height * 0.1f)) }
         compose.waitForIdle()
         shot("bleed-end")
         val last = compose.onNodeWithText(apps[13].label).fetchSemanticsNode().boundsInRoot
-        assertTrue(last.bottom <= icons.top + 1)
+        assertTrue(last.bottom <= screen.bottom - 63)
+        assertTrue(last.center.y in icons.top..icons.bottom)
         this.screen = Screen.APPS
         compose.waitForIdle()
         shot("bleed-apps")
@@ -1068,6 +1068,56 @@ class ScreensTest {
         compose.mainClock.advanceTimeBy(100)
         compose.onNodeWithContentDescription("Search apps").performClick()
         compose.mainClock.advanceTimeBy(100)
+        assertEquals(Screen.SEARCH, screen)
+    }
+
+    private val buttons = listOf("Close all apps", "Android settings", "TarnView settings", "Talk to the assistant", "Search apps")
+
+    private fun checkButtons(name: String, onLeft: Boolean = false) {
+        settings = settings.copy(openApps = true, railOnLeft = onLeft, widgets = listOf(WidgetSlot(1, 130)))
+        chats = listOf(ana)
+        showWithBars()
+        shot("buttons-$name")
+        fun place(name: String) = compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+        val places = buttons.map(::place)
+        // One above the other, all on the screen, with search at the bottom.
+        places.zipWithNext { above, below -> assertTrue(above.bottom <= below.top && above.center.x == below.center.x) }
+        assertTrue(places.first().top > 90)
+        val rootNode = compose.onAllNodes(isRoot()).onLast().fetchSemanticsNode().boundsInRoot
+        assertTrue(places.last().bottom <= rootNode.bottom - 63)
+        // Clear of the clock and the reply arrow.
+        (listOf("17:42", "Reply in Messages").map(::place) + compose.onNodeWithText("Monday 28 December").fetchSemanticsNode().boundsInRoot)
+            .forEach { other -> places.forEach { assertTrue(!it.overlaps(other)) } }
+        compose.onNodeWithContentDescription("Talk to the assistant").performClick()
+        assertEquals(listOf("assistant"), asked)
+    }
+
+    @Test fun `the buttons are stacked beside everything else`() = checkButtons("upright")
+    @Test fun `the buttons are stacked on the left`() = checkButtons("upright-left", onLeft = true)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-420dpi") fun `the buttons are stacked on its side`() = checkButtons("sideways")
+    @Test @Config(qualifiers = "w891dp-h411dp-land-420dpi") fun `the buttons are stacked on its side on the left`() = checkButtons("sideways-left", onLeft = true)
+
+    @Test fun `sliding on a button opens a letter and tapping presses it`() {
+        show()
+        val search = compose.onNodeWithContentDescription("Search apps")
+        search.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -40f)) }
+        }
+        compose.waitForIdle()
+        assertEquals(Screen.APPS, screen)
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(Screen.APPS, screen)
+        screen = Screen.HOME
+        compose.waitForIdle()
+        // A finger that only trembles still presses the button.
+        search.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -4f))
+            up()
+        }
+        compose.waitForIdle()
         assertEquals(Screen.SEARCH, screen)
     }
 
@@ -1253,7 +1303,7 @@ class ScreensTest {
         compose.mainClock.autoAdvance = false
         row.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(700)
-        val pull = with(compose.density) { 100.dp.toPx() }
+        val pull = with(compose.density) { 112.dp.toPx() }
         repeat(5) {
             row.performTouchInput { moveBy(Offset(0f, pull)) }
             compose.mainClock.advanceTimeBy(32)
